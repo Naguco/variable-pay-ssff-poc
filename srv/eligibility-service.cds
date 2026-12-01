@@ -22,8 +22,25 @@ service EligibilityService {
     defaultEnd : Date;
   }
 
+  type ResultTransfer {
+    jobId         : UUID;
+    mode          : String(20);
+    target        : String(100);
+    employeeCount : Integer;
+    periodCount   : Integer;
+    sentAt        : Timestamp;
+    message       : String(500);
+  }
+
+  // Sends the saved results of one execution to SuccessFactors (custom MDF object via the
+  // MDF OData API upsert). Simulated in this PoC: the payload is built but not transferred.
+  action sendResultsToSuccessFactors(jobId : UUID not null) returns ResultTransfer;
+
+  // Without employeeIds, the job calculates every employee with relevant approved LOA.
+  // With employeeIds (up to 50 SuccessFactors userIds), it calculates only those employees.
   action startCalculation(
     periodStart : Date not null,
-    periodEnd : Date not null
+    periodEnd : Date not null,
+    employeeIds : many String(100)
   ) returns CalculationJobs;
 }

@@ -5,7 +5,7 @@ sap.ui.define(["sap/ui/core/mvc/Controller", "sap/m/MessageBox", "../model/forma
     router: function () { return this.getOwnerComponent().getRouter(); },
     model: function () { return this.getOwnerComponent().getModel(); },
     appModel: function () { return this.getOwnerComponent().getModel("app"); },
-    text: function (key) { return this.getOwnerComponent().getModel("i18n").getResourceBundle().getText(key); },
+    text: function (key, args) { return this.getOwnerComponent().getModel("i18n").getResourceBundle().getText(key, args); },
     read: async function (path, parameters) {
       const binding = this.model().bindContext(path, null, parameters);
       try { return await binding.requestObject(); } finally { binding.destroy(); }

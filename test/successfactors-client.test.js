@@ -1,7 +1,8 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { SuccessFactorsClient, odataDate, literal } = require('../srv/lib/successfactors-client');
+const { SuccessFactorsClient } = require('../srv/lib/successfactors-client');
+const { parseDate: odataDate, literal } = require('../srv/lib/odata-v2');
 const types = [{ code: 'FULL', name: 'Career', rule: 'FULL', thresholdDays: 0 }, { code: 'MAT', name: 'Maternity', rule: 'THRESHOLD', thresholdDays: 180 }, { code: 'SICK', rule: 'NONE', thresholdDays: 0 }];
 const sfRecord = (id, userId = 'employee') => ({ externalCode: id, userId, timeType: 'MAT', approvalStatus: 'APPROVED', startDate: '/Date(1767225600000)/', endDate: '/Date(1782864000000)/', quantityInDays: '130' });
 function setup(pages) {
@@ -32,7 +33,7 @@ test('retrieval uses relevant rules, approved filter, annual lookback and all pa
     { results: [sfRecord('1')], __next: 'https://example.test/odata/v2/EmployeeTime?$skiptoken=next' },
     { results: [sfRecord('2'), sfRecord('3', 'other'), { ...sfRecord('4'), approvalStatus: 'CANCELLED' }] }
   ]);
-  const records = await client.employeeTimes('2026-09-01', '2026-12-31', types);
+  const records = await client.employeeTimes({ periodStart: '2026-09-01', periodEnd: '2026-12-31', timeTypes: types });
   assert.equal(records.length, 3); assert.deepEqual(services, ['SFEmployeeTime']);
   assert.equal(records[2].employeeId, 'other');
   assert.doesNotMatch(requests[0].params.$filter, /userId eq/);
@@ -40,26 +41,34 @@ test('retrieval uses relevant rules, approved filter, annual lookback and all pa
   assert.match(requests[0].params.$filter, /2026-01-01/); assert.match(requests[0].params.$filter, /2026-09-01/);
   assert.doesNotMatch(requests[0].params.$filter, /SICK/); assert.equal(requests[1].params.$skiptoken, 'next');
 });
+test('a selection restricts the filter and the returned records to those userIds', async () => {
+  const { client, requests } = setup([{ results: [sfRecord('1', 'a'), sfRecord('2', 'b'), sfRecord('3', "o'neil")] }]);
+  const records = await client.employeeTimes({
+    periodStart: '2026-01-01', periodEnd: '2026-12-31', timeTypes: types, employeeIds: ['a', "o'neil"]
+  });
+  assert.deepEqual(records.map(record => record.employeeId), ['a', "o'neil"]);
+  assert.match(requests[0].params.$filter, /\(userId eq 'a' or userId eq 'o''neil'\)/);
+});
 test('requests use a relative entity path and safely encode the OData filter', async () => {
   const { client, requests } = setup([{ results: [] }]);
-  await client.employeeTimes('2026-01-01', '2026-12-31', types);
+  await client.employeeTimes({ periodStart: '2026-01-01', periodEnd: '2026-12-31', timeTypes: types });
   assert.ok(requests[0].path.startsWith('/EmployeeTime?'));
   assert.doesNotMatch(requests[0].path, /https?:| /);
 });
 test('unexpected or looping continuation resources fail instead of returning partial inputs', async () => {
   for (const next of ['https://example.test/odata/v2/EmployeeTime', 'https://example.test/odata/v2/EmpJob?$skiptoken=a']) {
     const { client } = setup([{ results: [], __next: next }]);
-    await assert.rejects(() => client.employeeTimes('2026-01-01', '2026-12-31', types), /continuation/);
+    await assert.rejects(() => client.employeeTimes({ periodStart: '2026-01-01', periodEnd: '2026-12-31', timeTypes: types }), /continuation/);
   }
   const { client } = setup([{ results: [], __next: '?$skiptoken=a' }, { results: [], __next: '?$skiptoken=a' }]);
-  await assert.rejects(() => client.employeeTimes('2026-01-01', '2026-12-31', types), /repeated/);
+  await assert.rejects(() => client.employeeTimes({ periodStart: '2026-01-01', periodEnd: '2026-12-31', timeTypes: types }), /repeated/);
 });
 test('absolute continuation hosts are never followed; the opaque query stays unchanged', async () => {
   const { client, requests, services } = setup([
     { results: [sfRecord('1')], __next: 'https://not-contacted.invalid/odata/v2/EmployeeTime?$skiptoken=opaque%2Btoken&paging=snapshot' },
     { results: [sfRecord('2')] }
   ]);
-  assert.equal((await client.employeeTimes('2026-01-01', '2026-12-31', types)).length, 2);
+  assert.equal((await client.employeeTimes({ periodStart: '2026-01-01', periodEnd: '2026-12-31', timeTypes: types })).length, 2);
   assert.deepEqual(services, ['SFEmployeeTime']);
   assert.equal(requests[1].path, '/EmployeeTime?$skiptoken=opaque%2Btoken&paging=snapshot');
 });
@@ -83,7 +92,7 @@ test('network errors do not masquerade as a missing employee', async () => {
 });
 test('malformed collections and open-ended LOA fail', async () => {
   await assert.rejects(() => setup([{}]).client.country('employee', '2026-01-01'), /unexpected/);
-  await assert.rejects(() => setup([{ results: [{ ...sfRecord('1'), undeterminedEndDate: true }] }]).client.employeeTimes('2026-01-01', '2026-12-31', types), /Open-ended/);
+  await assert.rejects(() => setup([{ results: [{ ...sfRecord('1'), undeterminedEndDate: true }] }]).client.employeeTimes({ periodStart: '2026-01-01', periodEnd: '2026-12-31', timeTypes: types }), /Open-ended/);
 });
 
 test('CAP connects to declared named destinations and preserves V2 paging and query parameters', async () => {
@@ -114,7 +123,7 @@ test('CAP connects to declared named destinations and preserves V2 paging and qu
   ]);
   try {
     const client = new SuccessFactorsClient();
-    const times = await client.employeeTimes('2026-01-01', '2026-12-31', types);
+    const times = await client.employeeTimes({ periodStart: '2026-01-01', periodEnd: '2026-12-31', timeTypes: types });
     assert.equal(times.length, 2);
     assert.deepEqual(times.map(record => record.sourceRecordId), ['1', '2']);
     const country = await client.country('employee', '2026-01-01');

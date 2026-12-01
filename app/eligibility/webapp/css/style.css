@@ -113,6 +113,17 @@ body,
   gap: 0.75rem 1rem;
 }
 
+.vpDialogSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-top: 1rem;
+}
+
+.vpDialogHint.sapMText {
+  color: var(--sapContent_LabelColor);
+}
+
 .vpDialogField {
   display: flex;
   flex: 1 1 12rem;

@@ -63,6 +63,12 @@
       "sourceMode": "live",
       "[demo]": {
         "sourceMode": "demo"
+      },
+      "mdf": {
+        "entity": "cust_VariablePayEligibility",
+        "periodsEntity": "cust_VariablePayEligibilityPeriod",
+        "periodsNavigation": "cust_periods",
+        "simulatedDelayMs": 1500
       }
     }
   }

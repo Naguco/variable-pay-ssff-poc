@@ -1,6 +1,6 @@
 <mvc:View controllerName="variablepay.eligibility.controller.ExecutionDetail" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
   core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
-  <f:DynamicPage toggleHeaderOnTitleClick="true" fitContent="false" busy="{page>/loading}" busyIndicatorDelay="0" showFooter="false">
+  <f:DynamicPage toggleHeaderOnTitleClick="true" fitContent="false" busy="{= %{page>/loading} || %{page>/sending} }" busyIndicatorDelay="0" showFooter="false">
     <f:title>
       <f:DynamicPageTitle>
         <f:breadcrumbs>
@@ -17,8 +17,11 @@
         <f:expandedContent><Text text="{= %{page>/loaded} ? %{i18n>jobId} + ' ' + %{page>/job/ID} : '' }" class="vpSubtitle" /></f:expandedContent>
         <f:snappedContent><Text text="{= %{page>/loaded} ? %{i18n>jobId} + ' ' + %{page>/job/ID} : '' }" class="vpSubtitle" /></f:snappedContent>
         <f:actions>
+          <Button text="{i18n>sendResults}" icon="sap-icon://upload-to-cloud" press=".onSendResults"
+            type="{= %{page>/job/sentAt} ? 'Default' : 'Emphasized' }"
+            enabled="{= %{page>/loaded} &amp;&amp; !%{page>/running} &amp;&amp; !%{page>/sending} &amp;&amp; %{page>/job/successfulEmployees} > 0 }" />
+          <Button text="{i18n>viewCalculations}" icon="sap-icon://table-view" press=".onViewCalculations" enabled="{page>/loaded}" />
           <Button text="{i18n>refresh}" icon="sap-icon://refresh" type="Transparent" press=".onRefresh" />
-          <Button text="{i18n>viewCalculations}" type="Emphasized" icon="sap-icon://table-view" press=".onViewCalculations" enabled="{page>/loaded}" />
         </f:actions>
       </f:DynamicPageTitle>
     </f:title>
@@ -49,12 +52,20 @@
             <ObjectNumber number="{page>/job/failedEmployees}" state="{= %{page>/job/failedEmployees} > 0 ? 'Error' : 'None' }" class="sapMObjectNumberLarge" />
           </VBox>
           <HBox class="vpFact vpFactDivider vpAttributes" renderType="Bare">
+            <Label text="{i18n>scope}" showColon="false" />
+            <Text text="{parts: ['page>/job/employeeScope', 'page>/job/selectedEmployees'], formatter: '.formatter.scopeText'}"
+              tooltip="{page>/job/selectedEmployees}" />
             <Label text="{i18n>startedAt}" showColon="false" />
             <Text text="{path: 'page>/job/createdAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
             <Label text="{i18n>completedAt}" showColon="false" />
             <Text text="{path: 'page>/job/completedAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
             <Label text="{i18n>source}" showColon="false" />
             <Text text="{path: 'page>/job/source', formatter: '.formatter.sourceText'}" />
+            <Label text="{i18n>sentToSuccessFactors}" showColon="false" />
+            <HBox renderType="Bare">
+              <Text text="{path: 'page>/job/sentAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" visible="{= !!%{page>/job/sentAt} }" />
+              <Text text="{i18n>notSent}" visible="{= !%{page>/job/sentAt} }" />
+            </HBox>
           </HBox>
         </FlexBox>
       </f:DynamicPageHeader>
@@ -64,6 +75,8 @@
         <MessageStrip text="{page>/error}" type="Error" showIcon="true" visible="{= !!%{page>/error} }" class="sapUiSmallMarginBottom" />
         <MessageStrip text="{page>/job/message}" showIcon="true" visible="{= %{page>/loaded} &amp;&amp; !!%{page>/job/message} }" class="sapUiSmallMarginBottom"
           type="{= %{page>/job/status} === 'FAILED' ? 'Error' : %{page>/job/status} === 'COMPLETED_WITH_ERRORS' ? 'Warning' : %{page>/job/status} === 'COMPLETED' ? 'Success' : 'Information' }" />
+        <MessageStrip text="{page>/job/sendMessage}" type="Success" showIcon="true" customIcon="sap-icon://upload-to-cloud"
+          visible="{= %{page>/loaded} &amp;&amp; !!%{page>/job/sentAt} }" class="sapUiSmallMarginBottom" />
         <IconTabBar expandable="false" headerMode="Inline" visible="{page>/loaded}" headerBackgroundDesign="Transparent" backgroundDesign="Transparent" applyContentPadding="false" class="vpTabs">
           <items>
             <IconTabFilter text="{i18n>employeesTitle}" key="employees" count="{page>/job/employeeCount}">

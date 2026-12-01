@@ -27,18 +27,20 @@
           <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>recordCount}" /></Column>
           <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>employeeCount}" /></Column>
           <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>failedEmployees}" /></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true" width="9rem"><Text text="{i18n>successFactorsColumn}" /></Column>
           <Column minScreenWidth="Desktop" demandPopin="true" width="12rem" styleClass="vpColumnGap"><Text text="{i18n>startedAt}" /></Column>
-          <Column minScreenWidth="Desktop" demandPopin="true" width="12rem"><Text text="{i18n>completedAt}" /></Column>
         </columns>
         <items><ColumnListItem type="Navigation" press=".onReview"><cells>
-          <ObjectIdentifier title="{parts: [{path: 'periodStart', targetType: 'any'}, {path: 'periodEnd', targetType: 'any'}], formatter: '.formatter.period'}" />
+          <ObjectIdentifier title="{parts: [{path: 'periodStart', targetType: 'any'}, {path: 'periodEnd', targetType: 'any'}], formatter: '.formatter.period'}"
+            text="{parts: ['employeeScope', 'selectedEmployees'], formatter: '.formatter.scopeSummary'}" />
           <ObjectStatus text="{path: 'status', formatter: '.formatter.statusText'}" state="{path: 'status', formatter: '.formatter.statusState'}"
             icon="{path: 'status', formatter: '.formatter.statusIcon'}" />
           <ObjectNumber number="{recordCount}" />
           <ObjectNumber number="{employeeCount}" />
           <ObjectNumber number="{failedEmployees}" state="{= %{failedEmployees} > 0 ? 'Error' : 'None' }" />
+          <ObjectStatus text="{= %{sentAt} ? %{i18n>sentState} : %{i18n>notSent} }" state="{= %{sentAt} ? 'Success' : 'None' }"
+            icon="{= %{sentAt} ? 'sap-icon://upload-to-cloud' : '' }" />
           <Text text="{path: 'createdAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
-          <Text text="{path: 'completedAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
         </cells></ColumnListItem></items>
       </Table>
     </f:content>

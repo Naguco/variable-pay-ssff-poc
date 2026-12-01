@@ -77,6 +77,16 @@ async function main() {
     assert.ok(!(await body()).includes('Eligibility periods'));
     console.log('PASS execution trigger and isolated monitoring page');
 
+    assert.ok((await body()).includes('Not sent'));
+    await button('Send results to SuccessFactors');
+    await button('Send');
+    await page.waitForFunction(() => document.body.innerText.includes('Results sent'), { timeout: 10000 });
+    await button('OK');
+    await page.waitForFunction(() => !document.body.innerText.includes('Not sent') && document.body.innerText.includes('Simulated in this PoC'));
+    const sent = await (await fetch(api(`/CalculationJobs(${jobId})`))).json();
+    assert.ok(sent.sentAt); assert.equal(sent.sentEmployees, 5);
+    console.log('PASS send results to SuccessFactors (simulated MDF upsert)');
+
     await button('View calculations');
     await page.waitForFunction(() => location.hash.startsWith('#/calculations?'));
     await page.waitForFunction(() => document.querySelectorAll('[id$="--resultsTable"] tbody tr.sapMLIB').length === 5);
@@ -132,6 +142,27 @@ async function main() {
     await page.waitForFunction(() => location.hash === '#/rules');
     await button('Discard changes');
     console.log('PASS pending configuration remains separate and blocks execution');
+
+    await navigate('Executions');
+    await page.waitForFunction(() => location.hash === '' || location.hash === '#/');
+    await button('New execution');
+    await page.waitForSelector('[role="dialog"]', { visible: true });
+    const selectedScopeId = await page.evaluate(() => [...document.querySelectorAll('.sapMSegBBtn')]
+      .find(element => element.textContent.trim() === 'Selected employees')?.id);
+    assert.ok(selectedScopeId, 'Missing employee scope choice');
+    await page.click(`#${selectedScopeId}`);
+    await page.waitForSelector('[id$="--employeeIds-inner"]', { visible: true });
+    await page.type('[id$="--employeeIds-inner"]', '181');
+    await page.keyboard.press('Enter');
+    await button('Start batch job');
+    await page.waitForSelector('[role="dialog"]', { hidden: true });
+    await page.waitForFunction(() => document.body.innerText.includes('Processed 1 employee: 1 successful, 0 failed.'), { timeout: 15000 });
+    const selectedJob = await (await fetch(api(`/CalculationJobs(${new URL(page.url()).hash.split('/').at(-1)})`))).json();
+    assert.equal(selectedJob.employeeScope, 'SELECTED');
+    assert.equal(selectedJob.selectedEmployees, '181');
+    console.log('PASS optional per-employee execution');
+    await navigate('Rules');
+    await page.waitForFunction(() => location.hash === '#/rules');
 
     await page.setViewport({ width: 390, height: 844 });
     await page.reload({ waitUntil: 'networkidle0' });

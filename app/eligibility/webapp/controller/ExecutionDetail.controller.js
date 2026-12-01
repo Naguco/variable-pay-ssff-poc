@@ -1,8 +1,9 @@
-sap.ui.define(["./BaseController", "sap/ui/model/json/JSONModel", "sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (BaseController, JSONModel, Filter, FilterOperator) {
+sap.ui.define(["./BaseController", "sap/ui/model/json/JSONModel", "sap/ui/model/Filter", "sap/ui/model/FilterOperator", "sap/m/MessageBox"],
+  function (BaseController, JSONModel, Filter, FilterOperator, MessageBox) {
   "use strict";
   return BaseController.extend("variablepay.eligibility.controller.ExecutionDetail", {
     onInit: function () {
-      const page = new JSONModel({ loading: true, running: false, loaded: false, error: "", job: {} });
+      const page = new JSONModel({ loading: true, running: false, sending: false, loaded: false, error: "", job: {} });
       page.setSizeLimit(10000);
       this.getView().setModel(page, "page");
       this.router().getRoute("executionDetail").attachPatternMatched(this._onMatched, this);
@@ -45,6 +46,31 @@ sap.ui.define(["./BaseController", "sap/ui/model/json/JSONModel", "sap/ui/model/
     onRefresh: function () { clearTimeout(this._timer); if (this.isUuid(this._id)) this._refresh(this._id); },
     onBack: function () { this.router().navTo("executions"); },
     onViewCalculations: function () { this.router().navTo("calculations", { "?query": { execution: this._id } }); },
+    onSendResults: function () {
+      const job = this.getView().getModel("page").getProperty("/job");
+      const paragraphs = [this.text("sendConfirm", [job.successfulEmployees])];
+      if (job.failedEmployees > 0) paragraphs.push(this.text("sendConfirmFailed", [job.failedEmployees]));
+      if (job.sentAt) paragraphs.push(this.text("sendConfirmResend"));
+      const send = this.text("send");
+      MessageBox.confirm(paragraphs.join("\n\n"), {
+        title: this.text("sendResults"), actions: [send, MessageBox.Action.CANCEL], emphasizedAction: send, contentWidth: "28rem",
+        onClose: action => { if (action === send) this._sendResults(job.ID); }
+      });
+    },
+    _sendResults: async function (id) {
+      const page = this.getView().getModel("page");
+      page.setProperty("/sending", true);
+      const action = this.model().bindContext("/sendResultsToSuccessFactors(...)");
+      try {
+        action.setParameter("jobId", id);
+        await action.invoke("$direct");
+        const transfer = await action.getBoundContext().requestObject();
+        if (this._id === id) await this._refresh(id);
+        MessageBox.success(this.text("sendSuccess", [transfer.employeeCount, transfer.periodCount]) + "\n\n" + this.text("sendSimulatedNote"),
+          { title: this.text("sendSuccessTitle"), contentWidth: "28rem" });
+      } catch (error) { this.showError(error); }
+      finally { action.destroy(); page.setProperty("/sending", false); }
+    },
     onExit: function () {
       this._active = false; clearTimeout(this._timer);
       this.router().getRoute("executionDetail").detachPatternMatched(this._onMatched, this);

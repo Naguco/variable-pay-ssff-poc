@@ -14,6 +14,9 @@ entity TimeTypes {
 entity CalculationJobs : cuid {
   periodStart       : Date;
   periodEnd         : Date;
+  // ALL: every employee with relevant approved LOA. SELECTED: only the requested userIds.
+  employeeScope     : String(10) default 'ALL';
+  selectedEmployees : String(5500);
   source            : String(30);
   status            : String(30);
   createdAt         : Timestamp;
@@ -25,6 +28,11 @@ entity CalculationJobs : cuid {
   processedEmployees : Integer default 0;
   successfulEmployees : Integer default 0;
   failedEmployees   : Integer default 0;
+  // Latest writeback of this job's results to SuccessFactors (MDF upsert, simulated in this PoC).
+  sentAt            : Timestamp;
+  sentEmployees     : Integer default 0;
+  sentPeriods       : Integer default 0;
+  sendMessage       : String(500);
   rules             : Composition of many JobRules on rules.job = $self;
   replicatedTimes   : Composition of many ReplicatedTimes on replicatedTimes.job = $self;
   employees         : Composition of many JobEmployees on employees.job = $self;

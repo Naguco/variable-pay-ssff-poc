@@ -1,7 +1,8 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { calculateEligibility: calculate, toDay, validatePeriod } = require('../srv/lib/calculator');
+const { calculateEligibility: calculate } = require('../srv/lib/calculator');
+const { toDay, parseReportingPeriod } = require('../srv/lib/dates');
 const record = (id, startDate, endDate, rule = 'THRESHOLD', type = 'MAT') => ({
   sourceRecordId: id, timeTypeCode: type, timeTypeName: type, startDate, endDate,
   rule, thresholdDays: 180, approvalStatus: 'APPROVED'
@@ -58,9 +59,9 @@ test('empty inputs and leap years are fully eligible', () => {
   assert.equal(calculate({ periodStart: '2024-01-01', periodEnd: '2024-12-31', records: [] }).totalDays, 366);
 });
 test('invalid periods, source dates and configuration are rejected', () => {
-  assert.throws(() => validatePeriod('2026-02-30', '2026-12-31'), /Invalid date/);
-  assert.throws(() => validatePeriod('2026-12-31', '2026-01-01'), /start/);
-  assert.throws(() => validatePeriod('2020-01-01', '2040-01-01'), /3,660/);
+  assert.throws(() => parseReportingPeriod('2026-02-30', '2026-12-31'), /Invalid date/);
+  assert.throws(() => parseReportingPeriod('2026-12-31', '2026-01-01'), /start/);
+  assert.throws(() => parseReportingPeriod('2020-01-01', '2040-01-01'), /3,660/);
   assert.throws(() => year([record('1', '2026-02-02', '2026-02-01')]), /Invalid LOA/);
   assert.throws(() => year([{ ...record('1', '2026-01-01', '2026-06-30'), thresholdDays: -1 }]), /threshold/);
 });

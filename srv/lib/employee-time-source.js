@@ -1,26 +1,51 @@
 'use strict';
 
 const cds = require('@sap/cds');
-const { SuccessFactorsClient } = require('./successfactors-client');
+const { Source } = require('./constants');
+const { SuccessFactorsClient, SILENT_LOGGER, fallbackCountry } = require('./successfactors-client');
 
-const sourceConfig = () => ({ ...cds.env.variablePay });
+const SourceMode = Object.freeze({ LIVE: 'live', DEMO: 'demo' });
+const DEMO_COUNTRY_NOTE = 'Sweden (SWE): synthetic PoC demo; not retrieved from SuccessFactors.';
 
-function createSource(config) {
-  if (config.sourceMode === 'demo') {
-    // Reuse the live normalization/filtering contract, with explicit local fixtures.
-    const fixture = require('../../test/fixtures/demo-source.json');
-    const client = new SuccessFactorsClient(async () => ({ send: async () => fixture.records }), null);
-    return {
-      source: 'SYNTHETIC_DEMO',
-      employeeTimes: (...args) => client.employeeTimes(...args),
-      country: async () => ({ country: 'SWE', countrySource: 'POC_FALLBACK',
-        countryNote: 'Sweden (SWE): synthetic PoC demo; not retrieved from SuccessFactors.',
-        jobStartDate: null, jobEndDate: null, jobSeqNumber: null })
-    };
-  }
-  if (config.sourceMode !== 'live') throw new Error('Source mode must be live or demo.');
-  const client = new SuccessFactorsClient();
-  return { source: 'SUCCESSFACTORS', employeeTimes: (...args) => client.employeeTimes(...args), country: (...args) => client.country(...args) };
+/**
+ * Creates the input source of a job: live SuccessFactors through destinations, or the
+ * synthetic demo. Both expose `employeeTimes(periodStart, periodEnd, timeTypes, context)` and
+ * `country(employeeId, asOfDate, context)`.
+ */
+function createSource({ sourceMode } = cds.env.variablePay) {
+  if (sourceMode === SourceMode.DEMO) return demoSource();
+  if (sourceMode === SourceMode.LIVE) return liveSource();
+  throw new Error('Source mode must be live or demo.');
 }
 
-module.exports = { createSource, sourceConfig };
+const isDemoMode = () => cds.env.variablePay.sourceMode === SourceMode.DEMO;
+
+function liveSource() {
+  const client = new SuccessFactorsClient();
+  return {
+    source: Source.SUCCESSFACTORS,
+    employeeTimes: (...args) => client.employeeTimes(...args),
+    country: (...args) => client.country(...args)
+  };
+}
+
+/**
+ * Serves local fixtures through the real client, so retrieval filtering and normalization are
+ * identical to live mode. Every employee gets the labelled Sweden fallback country.
+ */
+function demoSource() {
+  const { records } = require('../demo/employee-time.json');
+  const client = new SuccessFactorsClient(async () => ({ send: async () => records }), SILENT_LOGGER);
+  return {
+    source: Source.DEMO,
+    employeeTimes: (...args) => client.employeeTimes(...args),
+    country: async () => ({
+      ...fallbackCountry(DEMO_COUNTRY_NOTE),
+      jobStartDate: null,
+      jobEndDate: null,
+      jobSeqNumber: null
+    })
+  };
+}
+
+module.exports = { createSource, isDemoMode };

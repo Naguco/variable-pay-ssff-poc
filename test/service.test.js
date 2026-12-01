@@ -4,10 +4,12 @@ const assert = require('node:assert/strict');
 const cds = require('@sap/cds');
 const { executeJob, withIds } = require('../srv/lib/batch-job');
 const { createSource } = require('../srv/lib/employee-time-source');
+const { buildUpsertPayload } = require('../srv/lib/mdf-publisher');
 let server;
 let base;
 before(async () => {
   cds.env.variablePay.sourceMode = 'demo';
+  cds.env.variablePay.mdf = { ...cds.env.variablePay.mdf, simulatedDelayMs: 0 };
   cds.env.requires.db.credentials.url = ':memory:';
   server = await cds.server({ port: 0, in_memory: true, from: ['db/schema.cds', 'srv/eligibility-service.cds'] });
   if (!server.listening) await new Promise(resolve => server.once('listening', resolve));
@@ -49,6 +51,7 @@ test('OData metadata, settings and configuration are available without an employ
 test('one action replicates all relevant employees and calculates the entire population', async () => {
   const job = await startJob();
   assert.equal(job.status, 'COMPLETED');
+  assert.equal(job.employeeScope, 'ALL'); assert.equal(job.selectedEmployees, null);
   assert.equal(job.recordCount, 8); assert.equal(job.employeeCount, 5);
   assert.equal(job.processedEmployees, 5); assert.equal(job.successfulEmployees, 5); assert.equal(job.failedEmployees, 0);
   assert.equal(job.results.length, 5);
@@ -147,4 +150,84 @@ test('an active job prevents another trigger', async () => {
   const job = await fixtureJob();
   assert.equal((await request('/startCalculation', 'POST', params)).status, 409);
   await cds.db.run(cds.ql.UPDATE('variablepay.CalculationJobs').set({ status: 'FAILED' }).where({ ID: job.ID }));
+});
+test('sending results records a simulated MDF transfer for every saved employee result', async () => {
+  const job = await startJob();
+  const slices = await request(`/EligibilitySlices?$filter=run/job_ID eq ${job.ID}&$count=true`);
+  const response = await request('/sendResultsToSuccessFactors', 'POST', { jobId: job.ID });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(response.body.mode, 'SIMULATED');
+  assert.equal(response.body.target, 'cust_VariablePayEligibility');
+  assert.equal(response.body.employeeCount, 5);
+  assert.equal(response.body.periodCount, slices.body['@odata.count']);
+  const saved = await request(`/CalculationJobs(${job.ID})`);
+  assert.ok(saved.body.sentAt); assert.equal(saved.body.sentEmployees, 5);
+  assert.equal(saved.body.sentPeriods, response.body.periodCount);
+  assert.match(saved.body.sendMessage, /Simulated/);
+  const again = await request('/sendResultsToSuccessFactors', 'POST', { jobId: job.ID });
+  assert.equal(again.status, 200);
+  assert.ok(again.body.sentAt >= saved.body.sentAt);
+});
+test('sending is rejected for unknown, running and result-less executions', async () => {
+  assert.equal((await request('/sendResultsToSuccessFactors', 'POST', { jobId: cds.utils.uuid() })).status, 404);
+  const running = await fixtureJob();
+  try {
+    assert.equal((await request('/sendResultsToSuccessFactors', 'POST', { jobId: running.ID })).status, 409);
+    await cds.db.run(cds.ql.UPDATE('variablepay.CalculationJobs').set({ status: 'FAILED' }).where({ ID: running.ID }));
+    assert.equal((await request('/sendResultsToSuccessFactors', 'POST', { jobId: running.ID })).status, 400);
+  } finally {
+    await cds.db.run(cds.ql.UPDATE('variablepay.CalculationJobs').set({ status: 'FAILED' }).where({ ID: running.ID }));
+  }
+});
+test('the MDF upsert payload uses a stable key per employee and period, with ordered eligibility periods', () => {
+  const run = { ID: 'run-1', job_ID: 'job-1', employeeId: '12345678', periodStart: '2026-01-01', periodEnd: '2026-12-31', eligibleDays: 318,
+    deductedDays: 47, totalDays: 365, eligiblePercent: '87.12', country: 'SWE', ruleVersion: 'v1' };
+  const slices = [
+    { run_ID: 'run-1', sequence: 2, startDate: '2026-02-01', endDate: '2026-12-31', days: 334, eligible: false, reason: 'x'.repeat(300) },
+    { run_ID: 'run-1', sequence: 1, startDate: '2026-01-01', endDate: '2026-01-31', days: 31, eligible: true, reason: 'No deductible LOA' }
+  ];
+  const options = { entity: 'cust_VariablePayEligibility', periodsEntity: 'cust_VariablePayEligibilityPeriod', periodsNavigation: 'cust_periods' };
+  const [record] = buildUpsertPayload([run], slices, options);
+  assert.deepEqual(record.__metadata, { uri: "cust_VariablePayEligibility('12345678_2026-01-01_2026-12-31')", type: 'SFOData.cust_VariablePayEligibility' });
+  assert.equal(record.externalCode, '12345678_2026-01-01_2026-12-31');
+  assert.equal(record.cust_periods[0].__metadata.uri,
+    "cust_VariablePayEligibilityPeriod(cust_VariablePayEligibility_externalCode='12345678_2026-01-01_2026-12-31',externalCode='1')");
+  assert.equal(record.cust_periods[0].cust_VariablePayEligibility_externalCode, record.externalCode);
+  const [quoted] = buildUpsertPayload([{ ...run, employeeId: "o'neil" }], [], options);
+  assert.equal(quoted.__metadata.uri, "cust_VariablePayEligibility('o''neil_2026-01-01_2026-12-31')");
+  assert.equal(record.cust_periodStart, `/Date(${Date.UTC(2026, 0, 1)})/`);
+  assert.equal(record.cust_eligibleShare, '87.12');
+  assert.deepEqual(record.cust_periods.map(period => [period.externalCode, period.cust_eligible]), [['1', true], ['2', false]]);
+  assert.equal(record.cust_periods[1].cust_reason.length, 255);
+});
+test('a job for selected employees calculates only them, including an employee without relevant LOA', async () => {
+  const response = await request('/startCalculation', 'POST', { ...params, employeeIds: [' 180 ', '12345678', 'no-leave', '180'] });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(response.body.employeeScope, 'SELECTED');
+  assert.equal(response.body.selectedEmployees, '12345678, 180, no-leave');
+
+  const job = await completedJob(response.body.ID);
+  assert.equal(job.status, 'COMPLETED');
+  assert.equal(job.employeeCount, 3);
+  assert.equal(job.recordCount, 4);
+  assert.deepEqual(job.results.map(run => run.employeeId).sort(), ['12345678', '180', 'no-leave']);
+  assert.equal(job.results.find(run => run.employeeId === '12345678').deductedDays, 47);
+  const noLeave = job.results.find(run => run.employeeId === 'no-leave');
+  assert.equal(noLeave.eligibleDays, 365);
+  assert.equal(noLeave.deductedDays, 0);
+  assert.equal(job.employees.find(employee => employee.employeeId === 'no-leave').recordCount, 0);
+  assert.equal(job.message, 'Processed 3 employees: 3 successful, 0 failed.');
+});
+test('a single selected employee gets a correctly worded summary', async () => {
+  const response = await request('/startCalculation', 'POST', { ...params, employeeIds: ['181'] });
+  const job = await completedJob(response.body.ID);
+  assert.equal(job.message, 'Processed 1 employee: 1 successful, 0 failed.');
+  assert.equal(job.results[0].deductedDays, 1);
+});
+test('invalid employee selections are rejected before scheduling', async () => {
+  const start = employeeIds => request('/startCalculation', 'POST', { ...params, employeeIds });
+  assert.equal((await start(['  '])).status, 400);
+  assert.equal((await start(['a,b'])).status, 400);
+  assert.equal((await start(['x'.repeat(101)])).status, 400);
+  assert.equal((await start(Array.from({ length: 51 }, (_, index) => `user-${index}`))).status, 400);
 });
