@@ -1,6 +1,7 @@
-sap.ui.define(["sap/ui/core/mvc/Controller", "sap/m/MessageBox"], function (Controller, MessageBox) {
+sap.ui.define(["sap/ui/core/mvc/Controller", "sap/m/MessageBox", "../model/formatter"], function (Controller, MessageBox, formatter) {
   "use strict";
   return Controller.extend("variablepay.eligibility.controller.BaseController", {
+    formatter: formatter,
     router: function () { return this.getOwnerComponent().getRouter(); },
     model: function () { return this.getOwnerComponent().getModel(); },
     appModel: function () { return this.getOwnerComponent().getModel("app"); },

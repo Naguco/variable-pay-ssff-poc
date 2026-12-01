@@ -13,7 +13,7 @@
   },
   "sap.ui": { "technology": "UI5", "deviceTypes": { "desktop": true, "tablet": true, "phone": true } },
   "sap.ui5": {
-    "dependencies": { "minUI5Version": "1.136.0", "libs": { "sap.ui.core": {}, "sap.m": {}, "sap.ui.layout": {}, "sap.tnt": {} } },
+    "dependencies": { "minUI5Version": "1.136.0", "libs": { "sap.ui.core": {}, "sap.m": {}, "sap.ui.layout": {}, "sap.tnt": {}, "sap.f": {} } },
     "contentDensities": { "compact": true, "cozy": true },
     "models": {
       "": { "dataSource": "eligibility", "settings": { "operationMode": "Server", "autoExpandSelect": true, "groupProperties": { "rules": { "submit": "API" } } } },

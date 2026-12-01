@@ -1,23 +1,79 @@
-<mvc:View controllerName="variablepay.eligibility.controller.CalculationDetail" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
-  <Page title="{i18n>calculationDetail}" showNavButton="true" navButtonPress=".onBack" busy="{page>/loading}" busyIndicatorDelay="0">
-    <headerContent><Button text="{i18n>viewExecution}" icon="sap-icon://process" press=".onViewExecution" enabled="{= !!%{page>/result/job_ID} }" /></headerContent>
-    <content><VBox class="sapUiResponsiveContentPadding">
-      <MessageStrip text="{page>/error}" type="Error" showIcon="true" visible="{= !!%{page>/error} }" />
-      <VBox visible="{page>/loaded}">
-        <ObjectHeader title="{page>/result/employeeId}" intro="{page>/result/country}" number="{page>/result/eligiblePercent}" numberUnit="{i18n>eligiblePercent}">
-          <attributes><ObjectAttribute title="{i18n>periodStartColumn}" text="{page>/result/periodStart}" /><ObjectAttribute title="{i18n>periodEndColumn}" text="{page>/result/periodEnd}" /></attributes>
-          <statuses><ObjectStatus title="{i18n>eligibleDays}" text="{page>/result/eligibleDays}" state="Success" />
-            <ObjectStatus title="{i18n>deductedDays}" text="{page>/result/deductedDays}" state="{= %{page>/result/deductedDays} > 0 ? 'Warning' : 'None' }" />
-            <ObjectStatus title="{i18n>totalDays}" text="{page>/result/totalDays}" /></statuses>
-        </ObjectHeader>
-        <MessageStrip text="{page>/result/countryNote}" type="Warning" showIcon="true" visible="{= %{page>/result/countrySource} === 'POC_FALLBACK' }" class="sapUiSmallMarginBottom" />
-        <IconTabBar id="detailTabs" expandable="false" selectedKey="periods"><items>
-          <IconTabFilter text="{i18n>periodsTab}" key="periods"><core:Fragment fragmentName="variablepay.eligibility.view.fragment.EligibilityPeriods" type="XML" /></IconTabFilter>
-          <IconTabFilter text="{i18n>loaInputsTab}" key="loa"><core:Fragment fragmentName="variablepay.eligibility.view.fragment.LoaInputs" type="XML" /></IconTabFilter>
-          <IconTabFilter text="{i18n>thresholdsTab}" key="threshold"><core:Fragment fragmentName="variablepay.eligibility.view.fragment.AnnualCounters" type="XML" /></IconTabFilter>
-          <IconTabFilter text="{i18n>evidenceTab}" key="evidence"><core:Fragment fragmentName="variablepay.eligibility.view.fragment.CalculationEvidence" type="XML" /></IconTabFilter>
-        </items></IconTabBar>
+<mvc:View controllerName="variablepay.eligibility.controller.CalculationDetail" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+  xmlns:vp="variablepay.eligibility.control">
+  <f:DynamicPage toggleHeaderOnTitleClick="true" fitContent="false" busy="{page>/loading}" busyIndicatorDelay="0">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:breadcrumbs>
+          <Breadcrumbs currentLocationText="{i18n>calculationDetail}"><Link text="{i18n>calculations}" press=".onBack" /></Breadcrumbs>
+        </f:breadcrumbs>
+        <f:heading>
+          <Title text="{= %{page>/loaded} ? %{page>/result/employeeId} : %{i18n>calculationDetail} }" level="H2" wrapping="true" />
+        </f:heading>
+        <f:expandedContent>
+          <Text text="{parts: ['page>/result/periodStart', 'page>/result/periodEnd'], formatter: '.formatter.period'}" class="vpSubtitle" />
+        </f:expandedContent>
+        <f:snappedContent>
+          <Text text="{parts: ['page>/result/periodStart', 'page>/result/periodEnd'], formatter: '.formatter.period'}" class="vpSubtitle" />
+        </f:snappedContent>
+        <f:actions>
+          <Button text="{i18n>viewExecution}" icon="sap-icon://process" type="Transparent" press=".onViewExecution" enabled="{= !!%{page>/result/job_ID} }" />
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false" visible="{page>/loaded}">
+        <VBox renderType="Bare">
+          <FlexBox wrap="Wrap" alignItems="Start" renderType="Bare" class="vpFacts">
+            <VBox class="vpFact" renderType="Bare">
+              <Label text="{i18n>eligiblePercent}" showColon="false" />
+              <ObjectNumber number="{path: 'page>/result/eligiblePercent', formatter: '.formatter.percent'}" unit="%" emphasized="true" class="sapMObjectNumberLarge" />
+            </VBox>
+            <VBox class="vpFact" renderType="Bare">
+              <Label text="{i18n>eligibleDays}" showColon="false" />
+              <ObjectNumber number="{page>/result/eligibleDays}" unit="{i18n>daysUnit}" state="Success" class="sapMObjectNumberLarge" />
+            </VBox>
+            <VBox class="vpFact" renderType="Bare">
+              <Label text="{i18n>deductedDays}" showColon="false" />
+              <ObjectNumber number="{page>/result/deductedDays}" unit="{i18n>daysUnit}" state="{= %{page>/result/deductedDays} > 0 ? 'Warning' : 'None' }" class="sapMObjectNumberLarge" />
+            </VBox>
+            <VBox class="vpFact" renderType="Bare">
+              <Label text="{i18n>totalDays}" showColon="false" />
+              <ObjectNumber number="{page>/result/totalDays}" unit="{i18n>daysUnit}" class="sapMObjectNumberLarge" />
+            </VBox>
+            <VBox class="vpFact vpFactDivider" renderType="Bare">
+              <Label text="{i18n>country}" showColon="false" />
+              <Text text="{page>/result/country}" class="vpFactText" />
+              <ObjectStatus text="{path: 'page>/result/countrySource', formatter: '.formatter.countrySourceText'}"
+                state="{path: 'page>/result/countrySource', formatter: '.formatter.countrySourceState'}" />
+            </VBox>
+          </FlexBox>
+          <vp:EligibilityTimeline slices="{page>/result/slices}" eligibleText="{i18n>eligibleLegend}" ineligibleText="{i18n>ineligibleLegend}"
+            daysText="{i18n>daysUnit}" ariaLabel="{i18n>timelineLabel}" class="sapUiMediumMarginTop" />
+        </VBox>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <VBox renderType="Bare">
+        <MessageStrip text="{page>/error}" type="Error" showIcon="true" visible="{= !!%{page>/error} }" class="sapUiSmallMarginBottom" />
+        <MessageStrip text="{page>/result/countryNote}" type="Warning" showIcon="true" visible="{= %{page>/loaded} &amp;&amp; %{page>/result/countrySource} === 'POC_FALLBACK' }" class="sapUiSmallMarginBottom" />
+        <IconTabBar id="detailTabs" expandable="false" headerMode="Inline" selectedKey="periods" visible="{page>/loaded}" headerBackgroundDesign="Transparent" backgroundDesign="Transparent"
+          applyContentPadding="false" class="vpTabs">
+          <items>
+            <IconTabFilter text="{i18n>periodsTab}" key="periods" count="{= %{page>/result/slices} ? %{page>/result/slices}.length : '' }">
+              <core:Fragment fragmentName="variablepay.eligibility.view.fragment.EligibilityPeriods" type="XML" />
+            </IconTabFilter>
+            <IconTabFilter text="{i18n>loaInputsTab}" key="loa" count="{= %{page>/result/inputs} ? %{page>/result/inputs}.length : '' }">
+              <core:Fragment fragmentName="variablepay.eligibility.view.fragment.LoaInputs" type="XML" />
+            </IconTabFilter>
+            <IconTabFilter text="{i18n>thresholdsTab}" key="threshold" count="{= %{page>/result/counters} ? %{page>/result/counters}.length : '' }">
+              <core:Fragment fragmentName="variablepay.eligibility.view.fragment.AnnualCounters" type="XML" />
+            </IconTabFilter>
+            <IconTabFilter text="{i18n>evidenceTab}" key="evidence">
+              <core:Fragment fragmentName="variablepay.eligibility.view.fragment.CalculationEvidence" type="XML" />
+            </IconTabFilter>
+          </items>
+        </IconTabBar>
       </VBox>
-    </VBox></content>
-  </Page>
+    </f:content>
+  </f:DynamicPage>
 </mvc:View>

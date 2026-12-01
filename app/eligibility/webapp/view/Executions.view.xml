@@ -1,32 +1,46 @@
-<mvc:View controllerName="variablepay.eligibility.controller.Executions" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core"
+<mvc:View controllerName="variablepay.eligibility.controller.Executions" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
   core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
-  <Page title="{i18n>executions}">
-    <headerContent>
-      <Button text="{i18n>refresh}" icon="sap-icon://refresh" press=".onRefresh" />
-      <Button text="{i18n>newExecution}" type="Emphasized" icon="sap-icon://add" press=".onNewExecution" enabled="{app>/settingsReady}" />
-    </headerContent>
-    <content><VBox class="sapUiResponsiveContentPadding">
-      <Text text="{i18n>executionsIntro}" class="sapUiSmallMarginBottom" />
-      <Table id="executionsTable" growing="true" growingThreshold="20" noDataText="{i18n>noHistory}"
-        items="{path: '/CalculationJobs', sorter: {path: 'createdAt', descending: true}}">
+  <f:DynamicPage toggleHeaderOnTitleClick="false" fitContent="false">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading><Title text="{i18n>executions}" level="H2" wrapping="true" /></f:heading>
+        <f:expandedContent><Text text="{i18n>executionsIntro}" class="vpSubtitle" /></f:expandedContent>
+        <f:actions>
+          <Button text="{i18n>newExecution}" type="Emphasized" icon="sap-icon://add" press=".onNewExecution" enabled="{app>/settingsReady}" />
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:content>
+      <Table id="executionsTable" growing="true" growingThreshold="20" noDataText="{i18n>noHistory}" sticky="HeaderToolbar,ColumnHeaders"
+        updateFinished=".onTableUpdated" class="vpTable"
+        items="{path: '/CalculationJobs', parameters: {$count: true}, sorter: {path: 'createdAt', descending: true}}">
+        <headerToolbar>
+          <OverflowToolbar>
+            <Title text="{= %{page>/count} === null ? %{i18n>executionsTable} : %{i18n>executionsTable} + ' (' + %{page>/count} + ')' }" level="H3" />
+            <ToolbarSpacer />
+            <Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>refresh}" press=".onRefresh" />
+          </OverflowToolbar>
+        </headerToolbar>
         <columns>
-          <Column><Text text="{i18n>periodStartColumn}" /></Column><Column><Text text="{i18n>periodEndColumn}" /></Column>
+          <Column width="15rem"><Text text="{i18n>reportingPeriod}" /></Column>
           <Column><Text text="{i18n>jobStatus}" /></Column>
           <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>recordCount}" /></Column>
           <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>employeeCount}" /></Column>
-          <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>startedAt}" /></Column>
-          <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>completedAt}" /></Column>
           <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>failedEmployees}" /></Column>
+          <Column minScreenWidth="Desktop" demandPopin="true" width="12rem" styleClass="vpColumnGap"><Text text="{i18n>startedAt}" /></Column>
+          <Column minScreenWidth="Desktop" demandPopin="true" width="12rem"><Text text="{i18n>completedAt}" /></Column>
         </columns>
         <items><ColumnListItem type="Navigation" press=".onReview"><cells>
-          <Text text="{periodStart}" /><Text text="{periodEnd}" />
-          <ObjectStatus text="{status}" state="{= %{status} === 'FAILED' ? 'Error' : %{status} === 'COMPLETED_WITH_ERRORS' ? 'Warning' : %{status} === 'COMPLETED' ? 'Success' : 'Information' }" />
-          <Text text="{recordCount}" /><Text text="{employeeCount}" />
+          <ObjectIdentifier title="{parts: [{path: 'periodStart', targetType: 'any'}, {path: 'periodEnd', targetType: 'any'}], formatter: '.formatter.period'}" />
+          <ObjectStatus text="{path: 'status', formatter: '.formatter.statusText'}" state="{path: 'status', formatter: '.formatter.statusState'}"
+            icon="{path: 'status', formatter: '.formatter.statusIcon'}" />
+          <ObjectNumber number="{recordCount}" />
+          <ObjectNumber number="{employeeCount}" />
+          <ObjectNumber number="{failedEmployees}" state="{= %{failedEmployees} > 0 ? 'Error' : 'None' }" />
           <Text text="{path: 'createdAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
           <Text text="{path: 'completedAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
-          <Text text="{failedEmployees}" />
         </cells></ColumnListItem></items>
       </Table>
-    </VBox></content>
-  </Page>
+    </f:content>
+  </f:DynamicPage>
 </mvc:View>

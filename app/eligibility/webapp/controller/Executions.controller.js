@@ -2,10 +2,11 @@ sap.ui.define(["./BaseController", "sap/ui/model/json/JSONModel", "sap/m/Message
   "use strict";
   return BaseController.extend("variablepay.eligibility.controller.Executions", {
     onInit: function () {
-      this.getView().setModel(new JSONModel({ busy: false, periodStart: "", periodEnd: "" }), "page");
+      this.getView().setModel(new JSONModel({ busy: false, periodStart: "", periodEnd: "", count: null }), "page");
       this.router().getRoute("executions").attachPatternMatched(this.onRefresh, this);
     },
     onRefresh: function () { this.byId("executionsTable").getBinding("items").refresh(); },
+    onTableUpdated: function (event) { this.getView().getModel("page").setProperty("/count", event.getParameter("total")); },
     onReview: function (event) { this.router().navTo("executionDetail", { jobId: event.getSource().getBindingContext().getProperty("ID") }); },
     onNewExecution: async function () {
       if (this.model().hasPendingChanges("rules")) { MessageBox.warning(this.text("pendingRules")); return; }

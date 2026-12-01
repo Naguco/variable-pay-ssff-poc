@@ -34,7 +34,7 @@ async function main() {
     };
     const tab = async text => {
       const id = await page.evaluate(label => [...document.querySelectorAll('[role="tab"]')]
-        .find(element => element.textContent.trim() === label && element.getBoundingClientRect().height > 0)?.id, text);
+        .find(element => element.textContent.trim().replace(/\s*\(\d+\)$/, '') === label && element.getBoundingClientRect().height > 0)?.id, text);
       assert.ok(id, `Missing visible tab: ${text}`);
       await page.click(`#${id}`);
     };
@@ -73,7 +73,7 @@ async function main() {
     await page.waitForSelector('[role="dialog"]', { hidden: true });
     await page.waitForFunction(() => document.body.innerText.includes('Processed 5 employees: 5 successful, 0 failed.'), { timeout: 15000 });
     const jobId = new URL(page.url()).hash.split('/').at(-1);
-    assert.ok(!(await body()).includes('Eligible share (%)'));
+    assert.ok(!(await body()).includes('Eligible share'));
     assert.ok(!(await body()).includes('Eligibility periods'));
     console.log('PASS execution trigger and isolated monitoring page');
 
@@ -84,15 +84,14 @@ async function main() {
     assert.ok(!(await body()).includes('New execution'));
     await fill('[id$="--employeeFilter-inner"]', '12345678');
     await fill('[id$="--countryFilter-inner"]', 'SWE');
-    await button('Search');
+    await button('Go');
     await page.waitForFunction(() => document.querySelectorAll('[id$="--resultsTable"] tbody tr.sapMLIB').length === 1);
     assert.ok(page.url().includes('employee=12345678'));
     console.log('PASS result list, execution scope, employee and country filters');
 
     const row = await page.$('[id$="--resultsTable"] tbody tr.sapMLIB');
     await row.click();
-    await page.waitForFunction(() => document.body.innerText.includes('2026-09-27'));
-    assert.equal(await page.$$eval('[id$="--slicesTable"] tbody tr.sapMLIB', elements => elements.length), 5);
+    await page.waitForFunction(() => document.querySelectorAll('[id$="--slicesTable"] tbody tr.sapMLIB').length === 5);
     await tab('LOA inputs');
     await page.waitForFunction(() => document.body.innerText.includes('demo-maternity-2'));
     await tab('Annual thresholds');
@@ -101,7 +100,7 @@ async function main() {
     await page.waitForFunction(() => document.body.innerText.includes('Applied rule snapshot'));
     assert.ok((await body()).includes(jobId));
     await page.reload({ waitUntil: 'networkidle0' });
-    await page.waitForFunction(() => document.body.innerText.includes('2026-09-27'));
+    await page.waitForFunction(() => document.querySelectorAll('[id$="--slicesTable"] tbody tr.sapMLIB').length === 5);
     console.log('PASS employee detail tabs and direct-link reload');
 
     await button('View execution');

@@ -1,0 +1,15 @@
+<core:FragmentDefinition xmlns:core="sap.ui.core" xmlns="sap.m">
+  <Dialog title="{i18n>addRule}" contentWidth="28rem" class="sapUiContentPadding" afterClose=".onAddRuleClosed">
+    <content>
+      <VBox renderType="Bare">
+        <Label text="{i18n>newCode}" labelFor="newCode" required="true" showColon="false" />
+        <Input id="newCode" value="{page>/newCode}" maxLength="40" placeholder="{i18n>newCodeHint}" submit=".onAddRule" class="sapUiSmallMarginBottom" />
+        <Label text="{i18n>newName}" labelFor="newName" required="true" showColon="false" />
+        <Input id="newName" value="{page>/newName}" maxLength="100" submit=".onAddRule" />
+        <Text text="{i18n>newRuleDefault}" class="vpHint sapUiSmallMarginTop" />
+      </VBox>
+    </content>
+    <beginButton><Button text="{i18n>add}" type="Emphasized" press=".onAddRule" /></beginButton>
+    <endButton><Button text="{i18n>cancel}" press=".onCancelAddRule" /></endButton>
+  </Dialog>
+</core:FragmentDefinition>

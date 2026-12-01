@@ -3,12 +3,17 @@
   <tnt:ToolPage id="toolPage" sideExpanded="{app>/sideExpanded}">
     <tnt:header>
       <tnt:ToolHeader>
-        <Button icon="sap-icon://menu2" type="Transparent" tooltip="{i18n>toggleNavigation}" press=".onToggleNavigation" />
-        <Title text="{i18n>appTitle}" level="H1" />
+        <Button icon="sap-icon://menu2" type="Transparent" tooltip="{i18n>toggleNavigation}" press=".onToggleNavigation">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Button>
+        <Title text="{i18n>appTitle}" level="H1" wrapping="false" />
         <ToolbarSpacer />
-        <ObjectStatus text="{= %{app>/sourceMode} === 'demo' ? %{i18n>demoBadge} : %{i18n>liveBadge} }"
-          tooltip="{app>/sourceLabel}" visible="{app>/settingsReady}" state="{= %{app>/sourceMode} === 'demo' ? 'Warning' : 'Information' }" />
-        <Button icon="sap-icon://sys-help" type="Transparent" tooltip="{i18n>pocHelp}" press=".onHelp" />
+        <ObjectStatus text="{= %{app>/narrow} ? '' : %{app>/sourceMode} === 'demo' ? %{i18n>demoBadge} : %{i18n>liveBadge} }" inverted="true"
+          icon="{= %{app>/sourceMode} === 'demo' ? 'sap-icon://lab' : 'sap-icon://connected' }"
+          tooltip="{= (%{app>/sourceMode} === 'demo' ? %{i18n>demoBadge} : %{i18n>liveBadge}) + ': ' + %{app>/sourceLabel} }" visible="{app>/settingsReady}" state="{= %{app>/sourceMode} === 'demo' ? 'Indication03' : 'Indication06' }" />
+        <Button icon="sap-icon://sys-help" type="Transparent" tooltip="{i18n>pocHelp}" press=".onHelp">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Button>
       </tnt:ToolHeader>
     </tnt:header>
     <tnt:sideContent>
@@ -16,7 +21,7 @@
         <tnt:item><tnt:NavigationList>
           <tnt:NavigationListItem id="navExecutions" key="executions" text="{i18n>executions}" icon="sap-icon://process" />
           <tnt:NavigationListItem id="navCalculations" key="calculations" text="{i18n>calculations}" icon="sap-icon://table-view" />
-          <tnt:NavigationListItem id="navRules" key="rules" text="{i18n>rulesNavigation}" icon="sap-icon://settings" />
+          <tnt:NavigationListItem id="navRules" key="rules" text="{i18n>rulesNavigation}" icon="sap-icon://action-settings" />
         </tnt:NavigationList></tnt:item>
       </tnt:SideNavigation>
     </tnt:sideContent>

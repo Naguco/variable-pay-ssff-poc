@@ -1,26 +1,50 @@
-<mvc:View controllerName="variablepay.eligibility.controller.Rules" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
-  <Page title="{i18n>rulesNavigation}" busy="{page>/busy}" busyIndicatorDelay="0">
-    <headerContent><Button text="{i18n>saveRules}" type="Emphasized" press=".onSaveRules" /><Button text="{i18n>discardRules}" press=".onDiscardRules" /></headerContent>
-    <content><VBox class="sapUiResponsiveContentPadding">
-      <Text text="{i18n>rulesHint}" class="sapUiSmallMarginBottom" />
-      <Table id="rulesTable" items="{path: '/TimeTypes', parameters: {$$updateGroupId: 'rules'}, sorter: {path: 'code'}}">
-        <columns><Column><Text text="{i18n>code}" /></Column><Column><Text text="{i18n>name}" /></Column>
-          <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>rule}" /></Column>
-          <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>threshold}" /></Column><Column width="4rem"><Text text="{i18n>deleteRule}" /></Column></columns>
-        <items><ColumnListItem><cells><Text text="{code}" /><Input value="{name}" maxLength="100" />
-          <Select selectedKey="{rule}"><items><core:Item key="FULL" text="{i18n>fullRule}" /><core:Item key="THRESHOLD" text="{i18n>thresholdRule}" /><core:Item key="NONE" text="{i18n>noneRule}" /></items></Select>
-          <Input value="{thresholdDays}" type="Number" enabled="{= %{rule} === 'THRESHOLD' }" /><Button icon="sap-icon://delete" tooltip="{i18n>deleteRule}" press=".onDeleteRule" /></cells></ColumnListItem></items>
-      </Table>
-      <Panel headerText="{i18n>addRule}" expandable="true" expanded="false" class="sapUiSmallMarginTop">
-        <form:Form editable="true">
-          <form:layout><form:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" /></form:layout>
-          <form:formContainers><form:FormContainer><form:formElements>
-            <form:FormElement label="{i18n>newCode}"><form:fields><Input value="{page>/newCode}" maxLength="40" /></form:fields></form:FormElement>
-            <form:FormElement label="{i18n>newName}"><form:fields><Input value="{page>/newName}" maxLength="100" /></form:fields></form:FormElement>
-          </form:formElements></form:FormContainer></form:formContainers>
-        </form:Form>
-        <Button text="{i18n>addRule}" icon="sap-icon://add" press=".onAddRule" class="sapUiSmallMargin" />
-      </Panel>
-    </VBox></content>
-  </Page>
+<mvc:View controllerName="variablepay.eligibility.controller.Rules" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core">
+  <f:DynamicPage toggleHeaderOnTitleClick="false" fitContent="false" showFooter="true" busy="{page>/busy}" busyIndicatorDelay="0">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading><Title text="{i18n>rulesNavigation}" level="H2" wrapping="true" /></f:heading>
+        <f:expandedContent><Text text="{i18n>rulesIntro}" class="vpSubtitle" /></f:expandedContent>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:content>
+      <VBox renderType="Bare">
+        <MessageStrip text="{i18n>rulesHint}" type="Information" showIcon="true" class="sapUiSmallMarginBottom" />
+        <Table id="rulesTable" mode="Delete" delete=".onDeleteRule" class="vpTable" updateFinished=".onTableUpdated"
+          items="{path: '/TimeTypes', parameters: {$$updateGroupId: 'rules'}, sorter: {path: 'code'}}">
+          <headerToolbar>
+            <OverflowToolbar>
+              <Title text="{= %{page>/count} === null ? %{i18n>timeTypesTable} : %{i18n>timeTypesTable} + ' (' + %{page>/count} + ')' }" level="H3" />
+              <ToolbarSpacer />
+              <Button text="{i18n>add}" icon="sap-icon://add" type="Transparent" press=".onOpenAddRule" />
+            </OverflowToolbar>
+          </headerToolbar>
+          <columns>
+            <Column width="14rem"><Text text="{i18n>code}" /></Column>
+            <Column><Text text="{i18n>name}" /></Column>
+            <Column minScreenWidth="Tablet" demandPopin="true" width="16rem"><Text text="{i18n>rule}" /></Column>
+            <Column minScreenWidth="Tablet" demandPopin="true" width="12rem" hAlign="End"><Text text="{i18n>threshold}" /></Column>
+          </columns>
+          <items><ColumnListItem><cells>
+            <ObjectIdentifier title="{code}" />
+            <Input value="{name}" maxLength="100" />
+            <Select selectedKey="{rule}" width="100%">
+              <items>
+                <core:Item key="FULL" text="{i18n>ruleFULL}" />
+                <core:Item key="THRESHOLD" text="{i18n>ruleTHRESHOLD}" />
+                <core:Item key="NONE" text="{i18n>ruleNONE}" />
+              </items>
+            </Select>
+            <Input value="{thresholdDays}" type="Number" textAlign="End" enabled="{= %{rule} === 'THRESHOLD' }" />
+          </cells></ColumnListItem></items>
+        </Table>
+      </VBox>
+    </f:content>
+    <f:footer>
+      <OverflowToolbar>
+        <ToolbarSpacer />
+        <Button text="{i18n>saveRules}" type="Emphasized" press=".onSaveRules" />
+        <Button text="{i18n>discardRules}" type="Transparent" press=".onDiscardRules" />
+      </OverflowToolbar>
+    </f:footer>
+  </f:DynamicPage>
 </mvc:View>

@@ -1,14 +1,23 @@
 <core:FragmentDefinition xmlns:core="sap.ui.core" xmlns="sap.m">
-  <VBox>
-    <Text text="{i18n>annualHint}" class="sapUiSmallMarginBottom" />
-    <Table items="{page>/result/counters}" noDataText="{i18n>noCounters}">
-      <columns><Column><Text text="{i18n>year}" /></Column><Column><Text text="{i18n>timeType}" /></Column>
-        <Column hAlign="End"><Text text="{i18n>threshold}" /></Column><Column hAlign="End"><Text text="{i18n>qualifyingDays}" /></Column>
-        <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>priorDays}" /></Column>
-        <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>deductedDays}" /></Column>
-        <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>firstDeducted}" /></Column></columns>
-      <items><ColumnListItem><cells><Text text="{page>year}" /><Text text="{page>timeTypeCode}" /><Text text="{page>thresholdDays}" />
-        <Text text="{page>qualifyingDays}" /><Text text="{page>qualifyingDaysBeforePeriod}" /><Text text="{page>deductedDaysInPeriod}" /><Text text="{page>firstDeductedDate}" /></cells></ColumnListItem></items>
-    </Table>
-  </VBox>
+  <Text text="{i18n>annualHint}" class="vpHint" />
+  <Table items="{page>/result/counters}" noDataText="{i18n>noCounters}" class="vpTable">
+    <columns>
+      <Column width="6rem"><Text text="{i18n>year}" /></Column>
+      <Column><Text text="{i18n>timeType}" /></Column>
+      <Column hAlign="End"><Text text="{i18n>threshold}" /></Column>
+      <Column hAlign="End"><Text text="{i18n>qualifyingDays}" /></Column>
+      <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>priorDays}" /></Column>
+      <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>deductedDays}" /></Column>
+      <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>firstDeducted}" /></Column>
+    </columns>
+    <items><ColumnListItem><cells>
+      <Text text="{page>year}" />
+      <ObjectIdentifier title="{page>timeTypeCode}" />
+      <ObjectNumber number="{page>thresholdDays}" />
+      <ObjectNumber number="{page>qualifyingDays}" />
+      <ObjectNumber number="{page>qualifyingDaysBeforePeriod}" />
+      <ObjectNumber number="{page>deductedDaysInPeriod}" state="{= %{page>deductedDaysInPeriod} > 0 ? 'Warning' : 'None' }" />
+      <Text text="{path: 'page>firstDeductedDate', formatter: '.formatter.optionalDate'}" />
+    </cells></ColumnListItem></items>
+  </Table>
 </core:FragmentDefinition>

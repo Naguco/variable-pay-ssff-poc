@@ -1,16 +1,23 @@
 <core:FragmentDefinition xmlns:core="sap.ui.core" xmlns="sap.m" core:require="{Decimal: 'sap/ui/model/odata/type/Decimal'}">
-  <VBox>
-    <Text text="{i18n>inputsHint}" class="sapUiSmallMarginBottom" />
-    <Table items="{page>/result/inputs}" noDataText="{i18n>noInputs}">
-      <columns><Column><Text text="{i18n>timeType}" /></Column><Column><Text text="{i18n>originalStart}" /></Column><Column><Text text="{i18n>originalEnd}" /></Column>
-        <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>loaDays}" /></Column>
-        <Column minScreenWidth="Desktop" demandPopin="true" hAlign="End"><Text text="{i18n>reportedDays}" /></Column>
-        <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>deductedDays}" /></Column>
-        <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>recordId}" /></Column></columns>
-      <items><ColumnListItem><cells><ObjectIdentifier title="{page>timeTypeCode}" text="{page>timeTypeName}" />
-        <Text text="{page>startDate}" /><Text text="{page>endDate}" /><Text text="{page>loaDays}" />
-        <Text text="{path: 'page>reportedQuantityDays', type: 'Decimal', constraints: {precision: 10, scale: 3}, formatOptions: {minFractionDigits: 0, maxFractionDigits: 3}}" />
-        <Text text="{page>deductedDaysInPeriod}" /><Text text="{page>sourceRecordId}" /></cells></ColumnListItem></items>
-    </Table>
-  </VBox>
+  <Text text="{i18n>inputsHint}" class="vpHint" />
+  <Table items="{page>/result/inputs}" noDataText="{i18n>noInputs}" class="vpTable">
+    <columns>
+      <Column><Text text="{i18n>timeType}" /></Column>
+      <Column width="10rem"><Text text="{i18n>originalStart}" /></Column>
+      <Column width="10rem"><Text text="{i18n>originalEnd}" /></Column>
+      <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>loaDays}" /></Column>
+      <Column minScreenWidth="Desktop" demandPopin="true" hAlign="End"><Text text="{i18n>reportedDays}" /></Column>
+      <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>deductedDays}" /></Column>
+      <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>recordId}" /></Column>
+    </columns>
+    <items><ColumnListItem><cells>
+      <ObjectIdentifier title="{page>timeTypeCode}" text="{page>timeTypeName}" />
+      <Text text="{path: 'page>startDate', formatter: '.formatter.date'}" />
+      <Text text="{path: 'page>endDate', formatter: '.formatter.date'}" />
+      <ObjectNumber number="{page>loaDays}" />
+      <ObjectNumber number="{path: 'page>reportedQuantityDays', type: 'Decimal', constraints: {precision: 10, scale: 3}, formatOptions: {minFractionDigits: 0, maxFractionDigits: 3}}" />
+      <ObjectNumber number="{page>deductedDaysInPeriod}" state="{= %{page>deductedDaysInPeriod} > 0 ? 'Warning' : 'None' }" />
+      <Text text="{page>sourceRecordId}" />
+    </cells></ColumnListItem></items>
+  </Table>
 </core:FragmentDefinition>

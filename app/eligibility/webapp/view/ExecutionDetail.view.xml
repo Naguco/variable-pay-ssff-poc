@@ -1,59 +1,129 @@
-<mvc:View controllerName="variablepay.eligibility.controller.ExecutionDetail" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form"
+<mvc:View controllerName="variablepay.eligibility.controller.ExecutionDetail" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
   core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
-  <Page title="{i18n>executionDetail}" showNavButton="true" navButtonPress=".onBack" busy="{page>/loading}" busyIndicatorDelay="0">
-    <headerContent>
-      <Button text="{i18n>refresh}" icon="sap-icon://refresh" press=".onRefresh" />
-      <Button text="{i18n>viewCalculations}" type="Emphasized" icon="sap-icon://table-view" press=".onViewCalculations" enabled="{page>/loaded}" />
-    </headerContent>
-    <content><VBox class="sapUiResponsiveContentPadding">
-      <MessageStrip text="{page>/error}" type="Error" showIcon="true" visible="{= !!%{page>/error} }" />
-      <VBox visible="{page>/loaded}">
-        <ObjectHeader title="{= %{page>/job/periodStart} + ' — ' + %{page>/job/periodEnd} }" intro="{page>/job/ID}">
-          <statuses><ObjectStatus text="{page>/job/status}" state="{= %{page>/job/status} === 'FAILED' ? 'Error' : %{page>/job/status} === 'COMPLETED_WITH_ERRORS' ? 'Warning' : %{page>/job/status} === 'COMPLETED' ? 'Success' : 'Information' }" /></statuses>
-        </ObjectHeader>
-        <form:Form>
-          <form:layout><form:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" /></form:layout>
-          <form:formContainers><form:FormContainer><form:formElements>
-            <form:FormElement label="{i18n>recordCount}"><form:fields><Text text="{page>/job/recordCount}" /></form:fields></form:FormElement>
-            <form:FormElement label="{i18n>employeeCount}"><form:fields><Text text="{page>/job/employeeCount}" /></form:fields></form:FormElement>
-            <form:FormElement label="{i18n>successfulEmployees}"><form:fields><Text text="{page>/job/successfulEmployees}" /></form:fields></form:FormElement>
-            <form:FormElement label="{i18n>failedEmployees}"><form:fields><ObjectStatus text="{page>/job/failedEmployees}" state="{= %{page>/job/failedEmployees} > 0 ? 'Error' : 'None' }" /></form:fields></form:FormElement>
-            <form:FormElement label="{i18n>startedAt}"><form:fields><Text text="{path: 'page>/job/createdAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" /></form:fields></form:FormElement>
-            <form:FormElement label="{i18n>completedAt}"><form:fields><Text text="{path: 'page>/job/completedAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" /></form:fields></form:FormElement>
-            <form:FormElement label="{i18n>source}"><form:fields><Text text="{page>/job/source}" /></form:fields></form:FormElement>
-          </form:formElements></form:FormContainer></form:formContainers>
-        </form:Form>
-        <ProgressIndicator percentValue="{= %{page>/job/employeeCount} > 0 ? 100 * %{page>/job/processedEmployees} / %{page>/job/employeeCount} : 0 }"
-          displayValue="{= %{page>/job/processedEmployees} + ' / ' + %{page>/job/employeeCount} + ' ' + %{i18n>processedEmployees} }" visible="{= %{page>/job/employeeCount} > 0 }" class="sapUiSmallMarginBottom" />
-        <MessageStrip text="{page>/job/message}" showIcon="true" type="{= %{page>/job/status} === 'FAILED' || %{page>/job/status} === 'COMPLETED_WITH_ERRORS' ? 'Warning' : 'Information' }" class="sapUiSmallMarginBottom" />
-        <IconTabBar expandable="false"><items>
-          <IconTabFilter text="{i18n>employeesTitle}" key="employees">
-            <Table id="employeesTable" growing="true" growingThreshold="20" noDataText="{i18n>noEmployees}"
-              items="{path: '/JobEmployees', filters: {path: 'job_ID', operator: 'EQ', value1: '00000000-0000-0000-0000-000000000000'}, sorter: {path: 'employeeId'}}">
-              <columns><Column><Text text="{i18n>employee}" /></Column><Column><Text text="{i18n>jobStatus}" /></Column>
-                <Column hAlign="End"><Text text="{i18n>recordCount}" /></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>message}" /></Column></columns>
-              <items><ColumnListItem><cells><Text text="{employeeId}" /><ObjectStatus text="{status}" state="{= %{status} === 'FAILED' ? 'Error' : %{status} === 'COMPLETED' ? 'Success' : 'Information' }" />
-                <Text text="{recordCount}" /><Text text="{message}" /></cells></ColumnListItem></items>
-            </Table>
-          </IconTabFilter>
-          <IconTabFilter text="{i18n>replicationTitle}" key="replication">
-            <Text text="{i18n>replicationHint}" class="sapUiSmallMarginBottom" />
-            <Table id="replicationTable" growing="true" growingThreshold="20"
-              items="{path: '/ReplicatedTimes', filters: {path: 'job_ID', operator: 'EQ', value1: '00000000-0000-0000-0000-000000000000'}, sorter: [{path: 'employeeId'}, {path: 'startDate'}]}">
-              <columns><Column><Text text="{i18n>employee}" /></Column><Column><Text text="{i18n>timeType}" /></Column>
-                <Column><Text text="{i18n>originalStart}" /></Column><Column><Text text="{i18n>originalEnd}" /></Column>
-                <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>recordId}" /></Column></columns>
-              <items><ColumnListItem><cells><Text text="{employeeId}" /><Text text="{timeTypeCode}" /><Text text="{startDate}" /><Text text="{endDate}" /><Text text="{sourceRecordId}" /></cells></ColumnListItem></items>
-            </Table>
-          </IconTabFilter>
-          <IconTabFilter text="{i18n>appliedRules}" key="rules">
-            <Table items="{page>/job/rules}">
-              <columns><Column><Text text="{i18n>code}" /></Column><Column><Text text="{i18n>rule}" /></Column><Column><Text text="{i18n>threshold}" /></Column></columns>
-              <items><ColumnListItem><cells><Text text="{page>code}" /><Text text="{page>rule}" /><Text text="{page>thresholdDays}" /></cells></ColumnListItem></items>
-            </Table>
-          </IconTabFilter>
-        </items></IconTabBar>
+  <f:DynamicPage toggleHeaderOnTitleClick="true" fitContent="false" busy="{page>/loading}" busyIndicatorDelay="0" showFooter="false">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:breadcrumbs>
+          <Breadcrumbs currentLocationText="{i18n>executionDetail}"><Link text="{i18n>executions}" press=".onBack" /></Breadcrumbs>
+        </f:breadcrumbs>
+        <f:heading>
+          <FlexBox alignItems="Center" wrap="Wrap" class="vpHeading">
+            <Title text="{parts: ['page>/job/periodStart', 'page>/job/periodEnd'], formatter: '.formatter.period'}" level="H2" wrapping="true" visible="{page>/loaded}" />
+            <Title text="{i18n>executionDetail}" level="H2" visible="{= !%{page>/loaded} }" />
+            <ObjectStatus text="{path: 'page>/job/status', formatter: '.formatter.statusText'}" state="{path: 'page>/job/status', formatter: '.formatter.statusState'}"
+              icon="{path: 'page>/job/status', formatter: '.formatter.statusIcon'}" inverted="true" visible="{page>/loaded}" />
+          </FlexBox>
+        </f:heading>
+        <f:expandedContent><Text text="{= %{page>/loaded} ? %{i18n>jobId} + ' ' + %{page>/job/ID} : '' }" class="vpSubtitle" /></f:expandedContent>
+        <f:snappedContent><Text text="{= %{page>/loaded} ? %{i18n>jobId} + ' ' + %{page>/job/ID} : '' }" class="vpSubtitle" /></f:snappedContent>
+        <f:actions>
+          <Button text="{i18n>refresh}" icon="sap-icon://refresh" type="Transparent" press=".onRefresh" />
+          <Button text="{i18n>viewCalculations}" type="Emphasized" icon="sap-icon://table-view" press=".onViewCalculations" enabled="{page>/loaded}" />
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false" visible="{page>/loaded}">
+        <FlexBox wrap="Wrap" alignItems="Start" renderType="Bare" class="vpFacts">
+          <VBox class="vpFact vpFactWide" renderType="Bare">
+            <Label text="{i18n>progress}" showColon="false" />
+            <ProgressIndicator percentValue="{parts: ['page>/job/processedEmployees', 'page>/job/employeeCount'], formatter: '.formatter.progress'}"
+              displayValue="{= %{page>/job/processedEmployees} + ' / ' + %{page>/job/employeeCount} + ' ' + %{i18n>processedEmployees} }"
+              state="{= %{page>/job/failedEmployees} > 0 ? 'Warning' : %{page>/job/status} === 'COMPLETED' ? 'Success' : 'Information' }"
+              showValue="true" displayAnimation="false" class="vpProgress" />
+          </VBox>
+          <VBox class="vpFact" renderType="Bare">
+            <Label text="{i18n>recordCount}" showColon="false" />
+            <ObjectNumber number="{page>/job/recordCount}" class="sapMObjectNumberLarge" />
+          </VBox>
+          <VBox class="vpFact" renderType="Bare">
+            <Label text="{i18n>employeeCount}" showColon="false" />
+            <ObjectNumber number="{page>/job/employeeCount}" class="sapMObjectNumberLarge" />
+          </VBox>
+          <VBox class="vpFact" renderType="Bare">
+            <Label text="{i18n>successfulEmployees}" showColon="false" />
+            <ObjectNumber number="{page>/job/successfulEmployees}" state="{= %{page>/job/successfulEmployees} > 0 ? 'Success' : 'None' }" class="sapMObjectNumberLarge" />
+          </VBox>
+          <VBox class="vpFact" renderType="Bare">
+            <Label text="{i18n>failedEmployees}" showColon="false" />
+            <ObjectNumber number="{page>/job/failedEmployees}" state="{= %{page>/job/failedEmployees} > 0 ? 'Error' : 'None' }" class="sapMObjectNumberLarge" />
+          </VBox>
+          <HBox class="vpFact vpFactDivider vpAttributes" renderType="Bare">
+            <Label text="{i18n>startedAt}" showColon="false" />
+            <Text text="{path: 'page>/job/createdAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
+            <Label text="{i18n>completedAt}" showColon="false" />
+            <Text text="{path: 'page>/job/completedAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
+            <Label text="{i18n>source}" showColon="false" />
+            <Text text="{path: 'page>/job/source', formatter: '.formatter.sourceText'}" />
+          </HBox>
+        </FlexBox>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <VBox renderType="Bare">
+        <MessageStrip text="{page>/error}" type="Error" showIcon="true" visible="{= !!%{page>/error} }" class="sapUiSmallMarginBottom" />
+        <MessageStrip text="{page>/job/message}" showIcon="true" visible="{= %{page>/loaded} &amp;&amp; !!%{page>/job/message} }" class="sapUiSmallMarginBottom"
+          type="{= %{page>/job/status} === 'FAILED' ? 'Error' : %{page>/job/status} === 'COMPLETED_WITH_ERRORS' ? 'Warning' : %{page>/job/status} === 'COMPLETED' ? 'Success' : 'Information' }" />
+        <IconTabBar expandable="false" headerMode="Inline" visible="{page>/loaded}" headerBackgroundDesign="Transparent" backgroundDesign="Transparent" applyContentPadding="false" class="vpTabs">
+          <items>
+            <IconTabFilter text="{i18n>employeesTitle}" key="employees" count="{page>/job/employeeCount}">
+              <Table id="employeesTable" growing="true" growingThreshold="20" noDataText="{i18n>noEmployees}" class="vpTable"
+                items="{path: '/JobEmployees', filters: {path: 'job_ID', operator: 'EQ', value1: '00000000-0000-0000-0000-000000000000'}, sorter: {path: 'employeeId'}}">
+                <columns>
+                  <Column width="14rem"><Text text="{i18n>employee}" /></Column>
+                  <Column width="12rem"><Text text="{i18n>jobStatus}" /></Column>
+                  <Column hAlign="End" width="10rem"><Text text="{i18n>recordCount}" /></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>message}" /></Column>
+                </columns>
+                <items><ColumnListItem><cells>
+                  <ObjectIdentifier title="{employeeId}" />
+                  <ObjectStatus text="{path: 'status', formatter: '.formatter.statusText'}" state="{path: 'status', formatter: '.formatter.statusState'}"
+                    icon="{path: 'status', formatter: '.formatter.statusIcon'}" />
+                  <ObjectNumber number="{recordCount}" />
+                  <Text text="{= %{message} || '–' }" />
+                </cells></ColumnListItem></items>
+              </Table>
+            </IconTabFilter>
+            <IconTabFilter text="{i18n>replicationTitle}" key="replication" count="{page>/job/recordCount}">
+              <Text text="{i18n>replicationHint}" class="vpHint" />
+              <Table id="replicationTable" growing="true" growingThreshold="20" class="vpTable"
+                items="{path: '/ReplicatedTimes', filters: {path: 'job_ID', operator: 'EQ', value1: '00000000-0000-0000-0000-000000000000'}, sorter: [{path: 'employeeId'}, {path: 'startDate'}]}">
+                <columns>
+                  <Column width="14rem"><Text text="{i18n>employee}" /></Column>
+                  <Column><Text text="{i18n>timeType}" /></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>originalStart}" /></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>originalEnd}" /></Column>
+                  <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>recordId}" /></Column>
+                </columns>
+                <items><ColumnListItem><cells>
+                  <ObjectIdentifier title="{employeeId}" />
+                  <ObjectIdentifier title="{timeTypeCode}" text="{timeTypeName}" />
+                  <Text text="{startDate}" />
+                  <Text text="{endDate}" />
+                  <Text text="{sourceRecordId}" />
+                </cells></ColumnListItem></items>
+              </Table>
+            </IconTabFilter>
+            <IconTabFilter text="{i18n>appliedRules}" key="rules" count="{= %{page>/job/rules} ? %{page>/job/rules}.length : '' }">
+              <Text text="{i18n>appliedRulesHint}" class="vpHint" />
+              <Table items="{page>/job/rules}" class="vpTable">
+                <columns>
+                  <Column width="14rem"><Text text="{i18n>code}" /></Column>
+                  <Column><Text text="{i18n>name}" /></Column>
+                  <Column><Text text="{i18n>rule}" /></Column>
+                  <Column hAlign="End"><Text text="{i18n>threshold}" /></Column>
+                </columns>
+                <items><ColumnListItem><cells>
+                  <ObjectIdentifier title="{page>code}" />
+                  <Text text="{page>name}" />
+                  <Text text="{path: 'page>rule', formatter: '.formatter.ruleText'}" />
+                  <Text text="{parts: ['page>rule', 'page>thresholdDays'], formatter: '.formatter.threshold'}" />
+                </cells></ColumnListItem></items>
+              </Table>
+            </IconTabFilter>
+          </items>
+        </IconTabBar>
       </VBox>
-    </VBox></content>
-  </Page>
+    </f:content>
+  </f:DynamicPage>
 </mvc:View>

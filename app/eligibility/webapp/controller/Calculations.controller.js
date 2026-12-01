@@ -2,7 +2,7 @@ sap.ui.define(["./BaseController", "sap/ui/model/json/JSONModel", "sap/ui/model/
   "use strict";
   return BaseController.extend("variablepay.eligibility.controller.Calculations", {
     onInit: function () {
-      this.getView().setModel(new JSONModel({ execution: "", employee: "", country: "" }), "page");
+      this.getView().setModel(new JSONModel({ execution: "", employee: "", country: "", count: null, activeFilters: 0 }), "page");
       this.router().getRoute("calculations").attachPatternMatched(this._onMatched, this);
     },
     _onMatched: function (event) {
@@ -20,6 +20,7 @@ sap.ui.define(["./BaseController", "sap/ui/model/json/JSONModel", "sap/ui/model/
       if (page.getProperty("/execution")) filters.push(new Filter("job_ID", FilterOperator.EQ, page.getProperty("/execution")));
       if (page.getProperty("/employee").trim()) filters.push(new Filter("employeeId", FilterOperator.Contains, page.getProperty("/employee").trim()));
       if (page.getProperty("/country").trim()) filters.push(new Filter("country", FilterOperator.EQ, page.getProperty("/country").trim().toUpperCase()));
+      page.setProperty("/activeFilters", filters.length);
       this.byId("resultsTable").getBinding("items").filter(filters);
       this.byId("resultsTable").getBinding("items").refresh();
     },
@@ -32,10 +33,11 @@ sap.ui.define(["./BaseController", "sap/ui/model/json/JSONModel", "sap/ui/model/
     },
     onReset: function () {
       const page = this.getView().getModel("page");
-      page.setData({ execution: "", employee: "", country: "" });
+      page.setData({ execution: "", employee: "", country: "" }, true);
       this.router().navTo("calculations"); this._applyFilters();
     },
     onRefresh: function () { this._applyFilters(); },
+    onTableUpdated: function (event) { this.getView().getModel("page").setProperty("/count", event.getParameter("total")); },
     onReview: function (event) { this.router().navTo("calculationDetail", { resultId: event.getSource().getBindingContext().getProperty("ID") }); },
     onExit: function () { this.router().getRoute("calculations").detachPatternMatched(this._onMatched, this); }
   });

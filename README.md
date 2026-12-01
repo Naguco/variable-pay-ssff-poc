@@ -112,7 +112,7 @@ The application has three separate navigation sections:
 
 - **Executions**: one-time batch trigger and execution history. An execution detail page shows dates, status, progress, counts, employee processing outcomes, replicated records and applied configuration. **View calculations** opens results filtered to that execution.
 - **Calculations**: saved eligibility results, searchable by execution, employee and country. Opening an employee result navigates to its own detail page with separate tabs for eligibility periods, LOA inputs, annual thresholds and evidence/rules. **View execution** returns to the source job. There is no job trigger in this section.
-- **Time-type Rules**: configuration editing, save/discard and adding/removing time types. Pending rule changes are retained when navigating, and must be saved or discarded before starting a job.
+- **Time-type rules**: configuration editing, save/discard and adding/removing time types. Pending rule changes are retained when navigating, and must be saved or discarded before starting a job.
 
 The source mode is a small header badge. PoC assumptions and synthetic-demo guidance are available from the help button rather than repeated banners. Execution polling is active only while viewing a running execution and stops when navigating away.
 
@@ -142,7 +142,7 @@ Job statuses: `QUEUED` → `REPLICATING` → `CALCULATING` → `COMPLETED` or `C
 | `UK_PARENTAL` | Family-related | Separate 180-day allowance per calendar year |
 | `STD` | Sickness | Excluded from deductible retrieval/calculation |
 
-These assignments do **not** assert the real business meaning of the source codes. Use the **Time-type Rules** screen to add/remove customer codes and edit rules/allowances; save changes before starting a job. The service also exposes CRUD on `TimeTypes`.
+These assignments do **not** assert the real business meaning of the source codes. Use the **Time-type rules** screen to add/remove customer codes and edit rules/allowances; save changes before starting a job. The service also exposes CRUD on `TimeTypes`.
 
 Allowance counters are separate per configured time-type code, reset each January 1, and count overlapping records of the same type once. Deductions across all types are a union: no calendar day is deducted twice. Slices may split when the explanation changes, even if eligibility remains No.
 
