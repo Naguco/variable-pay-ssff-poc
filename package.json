@@ -1,0 +1,69 @@
+{
+  "name": "cap-variable-pay-poc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SuccessFactors LOA to variable-pay eligibility proof of concept",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "cds serve",
+    "watch": "cds watch",
+    "demo": "cds serve --in-memory --profile demo",
+    "watch:demo": "cds watch --in-memory --profile demo",
+    "test": "node --test test/*.test.js",
+    "test:ui": "node test/ui-smoke.cjs",
+    "deploy:local": "cds deploy --to sqlite:db.sqlite",
+    "start:persistent": "cds serve --profile persistent"
+  },
+  "dependencies": {
+    "@cap-js/sqlite": "^2",
+    "@sap-cloud-sdk/connectivity": "^4.10.0",
+    "@sap-cloud-sdk/http-client": "^4.10.0",
+    "@sap-cloud-sdk/resilience": "^4.10.0",
+    "@sap/cds": "^9",
+    "express": "^4"
+  },
+  "devDependencies": {
+    "@sap/cds-dk": "^9",
+    "cds-plugin-ui5": "^0.17.5",
+    "puppeteer": "^25.19.0"
+  },
+  "cds": {
+    "requires": {
+      "SFEmployeeTime": {
+        "kind": "odata-v2",
+        "credentials": {
+          "destination": "sf-sandbox",
+          "path": "/successfactors/odata/v2",
+          "requestTimeout": 30000
+        }
+      },
+      "SFEmpJob": {
+        "kind": "odata-v2",
+        "credentials": {
+          "destination": "sf-sandbox",
+          "path": "/successfactorsfoundation/odata/v2",
+          "requestTimeout": 30000
+        }
+      },
+      "db": {
+        "kind": "sqlite",
+        "credentials": {
+          "url": "db.sqlite"
+        },
+        "[persistent]": {
+          "credentials": {
+            "url": "db.sqlite"
+          }
+        }
+      }
+    },
+    "variablePay": {
+      "sourceMode": "live",
+      "[demo]": {
+        "sourceMode": "demo"
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+<core:FragmentDefinition xmlns:core="sap.ui.core" xmlns="sap.m" xmlns:form="sap.ui.layout.form"
+  core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
+  <VBox>
+    <form:Form>
+      <form:layout><form:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" /></form:layout>
+      <form:formContainers><form:FormContainer><form:formElements>
+        <form:FormElement label="{i18n>execution}"><form:fields><Text text="{page>/result/job_ID}" /></form:fields></form:FormElement>
+        <form:FormElement label="{i18n>source}"><form:fields><Text text="{page>/result/source}" /></form:fields></form:FormElement>
+        <form:FormElement label="{i18n>ruleVersion}"><form:fields><Text text="{page>/result/ruleVersion}" /></form:fields></form:FormElement>
+        <form:FormElement label="{i18n>fetchedAt}"><form:fields><Text text="{path: 'page>/result/fetchedAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" /></form:fields></form:FormElement>
+        <form:FormElement label="{i18n>calculatedAt}"><form:fields><Text text="{path: 'page>/result/calculatedAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" /></form:fields></form:FormElement>
+        <form:FormElement label="{i18n>countrySource}"><form:fields><Text text="{page>/result/countrySource}" /></form:fields></form:FormElement>
+        <form:FormElement label="{i18n>jobStart}"><form:fields><Text text="{page>/result/jobStartDate}" /></form:fields></form:FormElement>
+      </form:formElements></form:FormContainer></form:formContainers>
+    </form:Form>
+    <Table items="{page>/result/rules}">
+      <headerToolbar><Toolbar><Title text="{i18n>appliedRules}" level="H3" /></Toolbar></headerToolbar>
+      <columns><Column><Text text="{i18n>code}" /></Column><Column><Text text="{i18n>rule}" /></Column><Column><Text text="{i18n>threshold}" /></Column></columns>
+      <items><ColumnListItem><cells><Text text="{page>code}" /><Text text="{page>rule}" /><Text text="{page>thresholdDays}" /></cells></ColumnListItem></items>
+    </Table>
+  </VBox>
+</core:FragmentDefinition>

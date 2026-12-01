@@ -1,0 +1,59 @@
+<mvc:View controllerName="variablepay.eligibility.controller.ExecutionDetail" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form"
+  core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
+  <Page title="{i18n>executionDetail}" showNavButton="true" navButtonPress=".onBack" busy="{page>/loading}" busyIndicatorDelay="0">
+    <headerContent>
+      <Button text="{i18n>refresh}" icon="sap-icon://refresh" press=".onRefresh" />
+      <Button text="{i18n>viewCalculations}" type="Emphasized" icon="sap-icon://table-view" press=".onViewCalculations" enabled="{page>/loaded}" />
+    </headerContent>
+    <content><VBox class="sapUiResponsiveContentPadding">
+      <MessageStrip text="{page>/error}" type="Error" showIcon="true" visible="{= !!%{page>/error} }" />
+      <VBox visible="{page>/loaded}">
+        <ObjectHeader title="{= %{page>/job/periodStart} + ' — ' + %{page>/job/periodEnd} }" intro="{page>/job/ID}">
+          <statuses><ObjectStatus text="{page>/job/status}" state="{= %{page>/job/status} === 'FAILED' ? 'Error' : %{page>/job/status} === 'COMPLETED_WITH_ERRORS' ? 'Warning' : %{page>/job/status} === 'COMPLETED' ? 'Success' : 'Information' }" /></statuses>
+        </ObjectHeader>
+        <form:Form>
+          <form:layout><form:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" /></form:layout>
+          <form:formContainers><form:FormContainer><form:formElements>
+            <form:FormElement label="{i18n>recordCount}"><form:fields><Text text="{page>/job/recordCount}" /></form:fields></form:FormElement>
+            <form:FormElement label="{i18n>employeeCount}"><form:fields><Text text="{page>/job/employeeCount}" /></form:fields></form:FormElement>
+            <form:FormElement label="{i18n>successfulEmployees}"><form:fields><Text text="{page>/job/successfulEmployees}" /></form:fields></form:FormElement>
+            <form:FormElement label="{i18n>failedEmployees}"><form:fields><ObjectStatus text="{page>/job/failedEmployees}" state="{= %{page>/job/failedEmployees} > 0 ? 'Error' : 'None' }" /></form:fields></form:FormElement>
+            <form:FormElement label="{i18n>startedAt}"><form:fields><Text text="{path: 'page>/job/createdAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" /></form:fields></form:FormElement>
+            <form:FormElement label="{i18n>completedAt}"><form:fields><Text text="{path: 'page>/job/completedAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" /></form:fields></form:FormElement>
+            <form:FormElement label="{i18n>source}"><form:fields><Text text="{page>/job/source}" /></form:fields></form:FormElement>
+          </form:formElements></form:FormContainer></form:formContainers>
+        </form:Form>
+        <ProgressIndicator percentValue="{= %{page>/job/employeeCount} > 0 ? 100 * %{page>/job/processedEmployees} / %{page>/job/employeeCount} : 0 }"
+          displayValue="{= %{page>/job/processedEmployees} + ' / ' + %{page>/job/employeeCount} + ' ' + %{i18n>processedEmployees} }" visible="{= %{page>/job/employeeCount} > 0 }" class="sapUiSmallMarginBottom" />
+        <MessageStrip text="{page>/job/message}" showIcon="true" type="{= %{page>/job/status} === 'FAILED' || %{page>/job/status} === 'COMPLETED_WITH_ERRORS' ? 'Warning' : 'Information' }" class="sapUiSmallMarginBottom" />
+        <IconTabBar expandable="false"><items>
+          <IconTabFilter text="{i18n>employeesTitle}" key="employees">
+            <Table id="employeesTable" growing="true" growingThreshold="20" noDataText="{i18n>noEmployees}"
+              items="{path: '/JobEmployees', filters: {path: 'job_ID', operator: 'EQ', value1: '00000000-0000-0000-0000-000000000000'}, sorter: {path: 'employeeId'}}">
+              <columns><Column><Text text="{i18n>employee}" /></Column><Column><Text text="{i18n>jobStatus}" /></Column>
+                <Column hAlign="End"><Text text="{i18n>recordCount}" /></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>message}" /></Column></columns>
+              <items><ColumnListItem><cells><Text text="{employeeId}" /><ObjectStatus text="{status}" state="{= %{status} === 'FAILED' ? 'Error' : %{status} === 'COMPLETED' ? 'Success' : 'Information' }" />
+                <Text text="{recordCount}" /><Text text="{message}" /></cells></ColumnListItem></items>
+            </Table>
+          </IconTabFilter>
+          <IconTabFilter text="{i18n>replicationTitle}" key="replication">
+            <Text text="{i18n>replicationHint}" class="sapUiSmallMarginBottom" />
+            <Table id="replicationTable" growing="true" growingThreshold="20"
+              items="{path: '/ReplicatedTimes', filters: {path: 'job_ID', operator: 'EQ', value1: '00000000-0000-0000-0000-000000000000'}, sorter: [{path: 'employeeId'}, {path: 'startDate'}]}">
+              <columns><Column><Text text="{i18n>employee}" /></Column><Column><Text text="{i18n>timeType}" /></Column>
+                <Column><Text text="{i18n>originalStart}" /></Column><Column><Text text="{i18n>originalEnd}" /></Column>
+                <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>recordId}" /></Column></columns>
+              <items><ColumnListItem><cells><Text text="{employeeId}" /><Text text="{timeTypeCode}" /><Text text="{startDate}" /><Text text="{endDate}" /><Text text="{sourceRecordId}" /></cells></ColumnListItem></items>
+            </Table>
+          </IconTabFilter>
+          <IconTabFilter text="{i18n>appliedRules}" key="rules">
+            <Table items="{page>/job/rules}">
+              <columns><Column><Text text="{i18n>code}" /></Column><Column><Text text="{i18n>rule}" /></Column><Column><Text text="{i18n>threshold}" /></Column></columns>
+              <items><ColumnListItem><cells><Text text="{page>code}" /><Text text="{page>rule}" /><Text text="{page>thresholdDays}" /></cells></ColumnListItem></items>
+            </Table>
+          </IconTabFilter>
+        </items></IconTabBar>
+      </VBox>
+    </VBox></content>
+  </Page>
+</mvc:View>

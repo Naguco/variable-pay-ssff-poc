@@ -1,0 +1,7 @@
+{
+  "name": "variablepay-eligibility-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SAPUI5 variable pay eligibility review",
+  "devDependencies": { "@ui5/cli": "^4", "@ui5/linter": "^1" }
+}

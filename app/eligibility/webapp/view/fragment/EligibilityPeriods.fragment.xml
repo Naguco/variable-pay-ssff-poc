@@ -1,0 +1,14 @@
+<core:FragmentDefinition xmlns:core="sap.ui.core" xmlns="sap.m">
+  <VBox>
+    <Text text="{i18n>slicesHint}" class="sapUiSmallMarginBottom" />
+    <Table id="slicesTable" items="{page>/result/slices}">
+      <columns><Column><Text text="{i18n>start}" /></Column><Column><Text text="{i18n>end}" /></Column>
+        <Column width="5rem" hAlign="End"><Text text="{i18n>days}" /></Column>
+        <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>eligibility}" /></Column>
+        <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>reason}" /></Column></columns>
+      <items><ColumnListItem><cells><Text text="{page>startDate}" /><Text text="{page>endDate}" /><Text text="{page>days}" />
+        <ObjectStatus text="{= %{page>eligible} ? %{i18n>yes} : %{i18n>no} }" state="{= %{page>eligible} ? 'Success' : 'Warning' }" icon="{= %{page>eligible} ? 'sap-icon://accept' : 'sap-icon://decline' }" />
+        <Text text="{page>reason}" /></cells></ColumnListItem></items>
+    </Table>
+  </VBox>
+</core:FragmentDefinition>

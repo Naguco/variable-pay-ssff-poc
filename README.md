@@ -1,0 +1,228 @@
+# Variable-pay eligibility PoC
+
+CAP Node.js backend and SAPUI5 review application. **One manually triggered, one-time batch job** retrieves approved SuccessFactors LOA across employees, persists the targeted replication, then resolves company country and calculates eligibility for the entire discovered employee population. No per-employee trigger, MDF publishing, or continuous synchronization.
+
+## Run the synthetic demo
+
+Requires Node.js 22 or newer and npm. From the project root:
+
+```sh
+npm install
+npm install --prefix app/eligibility
+npm run demo
+```
+
+Open **http://localhost:4004/variablepay.eligibility/index.html**. CAP serves the UI and OData service together; do not start a separate UI5 server.
+
+The demo profile is explicitly synthetic, does not contact SuccessFactors, and stores its runs in memory. Its database resets on restart. Input fixtures are in `test/fixtures/demo-source.json`; the supplied `example_output.json` remains untouched and is not used as live data.
+
+### Demo batch (2026 reporting dates)
+
+In **Executions**, choose **New execution**, select the reporting dates, and press **Start batch job**. One job replicates eight approved LOA records and calculates all five employees below. Its dedicated execution page shows progress and replication, not eligibility details. Choose **View calculations**, then select an employee result to review it.
+
+| userId | Scenario | Expected non-eligible days for all of 2026 |
+|---|---|---:|
+| `12345678` | February career break plus two maternity records accumulating to 199 days | 47 |
+| `180` | Exactly 180 maternity calendar days | 0 |
+| `181` | 181 maternity calendar days | 1 |
+| `cross-year` | Family leave crosses January; annual allowance resets | 63 |
+| `overlap` | Career break overlaps deductible maternity | 93 |
+
+The `12345678` result in that batch contains:
+
+| From | Through (inclusive) | Eligible |
+|---|---|---|
+| 2026-01-01 | 2026-01-31 | Yes |
+| 2026-02-01 | 2026-02-28 | No |
+| 2026-03-01 | 2026-09-26 | Yes |
+| 2026-09-27 | 2026-10-15 | No |
+| 2026-10-16 | 2026-12-31 | Yes |
+
+The 180-day allowance counts LOA days only, not gaps between records. This employee has 92 maternity days in March–May and 88 more in July–September 26; September 27 is qualifying day 181.
+
+## Run against destinations
+
+Create the shared `sf-sandbox` destination and configure its authentication in BTP. Both remote services use it, with separate paths:
+
+| Destination | Resource | Purpose |
+|---|---|---|
+| `sf-sandbox` | `EmployeeTime` | Relevant approved LOA records |
+| `sf-sandbox` | `EmpJob` | `countryOfCompany`, filtered by matching `userId` |
+
+**The destination URL should contain only the sandbox host**, matching the configured `credentials.path` below. CAP constructs the request as **destination URL + credentials.path + entity path**. No endpoint host or secrets are hardcoded in application configuration. Configure any required API-key header in the shared destination, not in source code. The separate `sf-empjob` destination is no longer used by this application.
+
+The remote services are declared using standard CAP configuration in `package.json`:
+
+```json
+{
+  "cds": {
+    "requires": {
+      "SFEmployeeTime": {
+        "kind": "odata-v2",
+        "credentials": { "destination": "sf-sandbox", "path": "/successfactors/odata/v2", "requestTimeout": 30000 }
+      },
+      "SFEmpJob": {
+        "kind": "odata-v2",
+        "credentials": { "destination": "sf-sandbox", "path": "/successfactorsfoundation/odata/v2", "requestTimeout": 30000 }
+      }
+    }
+  }
+}
+```
+
+The adapter uses `cds.connect.to("SFEmployeeTime")` and `cds.connect.to("SFEmpJob")`, followed by the CAP remote service's `send({ method: "GET", path })` API. CAP appends the configured service paths, then `/EmployeeTime` or `/EmpJob`. CAP owns destination resolution, authentication, and timeouts. There are no direct application calls to Cloud SDK destination/HTTP APIs; the SDK packages remain installed because CAP uses them internally.
+
+If a destination URL already includes its OData service root, remove the corresponding `credentials.path` from the CAP configuration to avoid duplicating that path. Do not configure the URL to end at the individual entity set; the adapter appends that entity.
+
+These are path-based OData reads, so a remote CDS model is not required. No full tenant metadata import is claimed: the adapter follows the supplied response contract. If later switching to CQN/model-based queries, import the tenant's actual metadata and add the `model` references to `cds.requires`.
+
+Bind your Destination service locally using CAP hybrid tooling. For example, replace the placeholder with your service-instance name:
+
+```sh
+npx cds bind -2 <destination-service-instance>
+npm run deploy:local
+npx cds bind --exec -- npm run watch
+```
+
+`cds bind --exec` makes the locally resolved service binding available to CAP's remote-service destination resolution through the process environment. Include any additional authentication/service bindings required by your destination setup. Do not commit private binding files or credentials.
+
+The default profile is **live**. It does not silently substitute fixture leave when a destination fails. The live database is `db.sqlite`; deploy it once before the first live start. `npm start` also runs live, provided resolved bindings are already in its environment. `npm run watch:demo` provides a watch-mode synthetic demo instead.
+
+The initial live form uses 2017 dates because the provided EmployeeTime sample contains relevant leave in that year. There is no employee selector: retrieval is filtered by configured types, approval and dates, not by userId.
+
+If upgrading the earlier scaffold, deploy the revised database schema before starting live mode. Existing saved results are retained, but deployment can reseed the demo time-type codes; preserve any customer-edited configuration before redeploying.
+
+**Live destination authentication and retrieval must be verified in your locally bound environment.** Tests include actual CAP remote-service connections to named destinations backed by a local mock HTTP server, plus simulated failure cases; they do not establish access to either SuccessFactors tenant.
+
+## Calculation flow
+
+1. Start a job for the user-selected reporting period and snapshot its stored time-type configuration. The HTTP action returns immediately; the background worker runs once. Another trigger is rejected while a job is active.
+2. Fetch approved `EmployeeTime` records across **all users**, filtering by configured deductible type and date overlap. Retrieve all continuation pages.
+   - Full-deduction types: records overlapping the selected reporting period.
+   - Threshold types: records overlapping January 1 of the first reporting year through the selected end date. Earlier leave in that year is required for annual accumulation.
+3. Normalize and **persist the entire targeted LOA replication before any country lookup or employee calculation**. Group by distinct `userId` to establish the calculation population. Each employee is calculated once in this job.
+4. For each discovered employee, query `EmpJob` with matching `userId` and `asOfDate` equal to the calculation start. Use `countryOfCompany` from the applicable job record, selecting the latest sequence for the applicable effective date.
+5. If no applicable job/country exists, use **Sweden (`SWE`)**, marked `POC_FALLBACK`. An authentication/network failure is not a missing-country result: that employee fails, while the remaining employees continue.
+6. Calculate from the **persisted replication**, using inclusive calendar days. `quantityInDays` is retained for comparison but never drives eligibility.
+7. Save each employee's run, applied rules, LOA evidence, annual counters, and slices atomically, together with job progress. The UI automatically refreshes active-job progress and exposes replication, employee outcomes, results and job history.
+
+## Frontend organization
+
+The application has three separate navigation sections:
+
+- **Executions**: one-time batch trigger and execution history. An execution detail page shows dates, status, progress, counts, employee processing outcomes, replicated records and applied configuration. **View calculations** opens results filtered to that execution.
+- **Calculations**: saved eligibility results, searchable by execution, employee and country. Opening an employee result navigates to its own detail page with separate tabs for eligibility periods, LOA inputs, annual thresholds and evidence/rules. **View execution** returns to the source job. There is no job trigger in this section.
+- **Time-type Rules**: configuration editing, save/discard and adding/removing time types. Pending rule changes are retained when navigating, and must be saved or discarded before starting a job.
+
+The source mode is a small header badge. PoC assumptions and synthetic-demo guidance are available from the help button rather than repeated banners. Execution polling is active only while viewing a running execution and stops when navigating away.
+
+Routes can be bookmarked or reloaded:
+
+| Hash route | Screen |
+|---|---|
+| Empty hash | Executions |
+| `#/executions/<UUID>` | Execution detail |
+| `#/calculations` | All calculation results |
+| `#/calculations?execution=<UUID>` | Results for an execution |
+| `#/calculations/<UUID>` | Employee eligibility detail |
+| `#/rules` | Time-type configuration |
+
+## Batch population and outcomes
+
+The population is all employees found in relevant approved LOA within the retrieval window—not an employee-master roster. Employees with no matching LOA, sickness-only leave, or non-approved leave do not receive a result. Threshold records below 180 days still participate because they can accumulate with other records; their result can remain fully eligible.
+
+Job statuses: `QUEUED` → `REPLICATING` → `CALCULATING` → `COMPLETED` or `COMPLETED_WITH_ERRORS`. A replication-level failure is `FAILED`; completed employee results and any persisted replication remain available for review.
+
+## Configurable demo rules
+
+| Code | Arbitrary PoC mapping | Rule |
+|---|---|---|
+| `LOATT` | Career break | Every applicable day deducted |
+| `TT_MATERNITY` | Maternity | First 180 qualifying days per calendar year exempt |
+| `UK_PARENTAL` | Family-related | Separate 180-day allowance per calendar year |
+| `STD` | Sickness | Excluded from deductible retrieval/calculation |
+
+These assignments do **not** assert the real business meaning of the source codes. Use the **Time-type Rules** screen to add/remove customer codes and edit rules/allowances; save changes before starting a job. The service also exposes CRUD on `TimeTypes`.
+
+Allowance counters are separate per configured time-type code, reset each January 1, and count overlapping records of the same type once. Deductions across all types are a union: no calendar day is deducted twice. Slices may split when the explanation changes, even if eligibility remains No.
+
+Snapshots retain threshold records used to consume the annual allowance even when they fall before the selected period or cause no deduction themselves. Totals are clipped to the selected period. Jobs, replication and employee calculations are read-only through the API and retain their original rules after configuration edits. A new job retrieves fresh data for the full population and creates new results.
+
+## API
+
+OData V4 service root: `/eligibility/`.
+
+```http
+POST /eligibility/startCalculation
+Content-Type: application/json
+
+{
+  "periodStart": "2026-01-01",
+  "periodEnd": "2026-12-31"
+}
+```
+
+The response contains the queued job UUID. Review `/CalculationJobs(<UUID>)` for progress, `/ReplicatedTimes?$filter=job_ID eq <UUID>` for saved replication, and `/JobEmployees?$filter=job_ID eq <UUID>` for employee outcomes. Results are `/CalculationRuns?$filter=job_ID eq <UUID>`; review an individual result at `/CalculationRuns(<UUID>)?$expand=inputs,counters,slices,rules`. Follow OData pagination for collection reads. The `Settings` entity describes the active input mode.
+
+External OData V2 services are consumed through CAP required remote services; CAP exposes the application-facing API as OData V4. The adapter handles CAP's normalized collection arrays and `$next` paging metadata, retaining the server-provided continuation query while always issuing requests against the configured service and entity—not an absolute continuation host.
+
+## Validation and limitations
+
+### Remote troubleshooting logs
+
+Restart live mode after code changes and rerun the job:
+
+```sh
+npx cds bind --exec -- npm run watch
+```
+
+The `successfactors` logger prints each request's CAP service, destination name, composed request path, page, duration and record count. Failures include the original remote HTTP status from CAP's nested `reason`/`cause`, sanitized actual request URL, request-header names, authorization **scheme only**, selected response headers (including `WWW-Authenticate` and correlation IDs), and a redacted response body limited to 2,000 characters.
+
+The `eligibility` logger shows replication counts, job/employee IDs, processing stages (`COUNTRY_LOOKUP`, `CALCULATING`, `SAVING_RESULT`) and completion totals. Successful remote response bodies and complete credential/header objects are never printed by these application loggers. Credentials, API keys, authorization tokens, cookies and paging tokens are redacted. Logs include employee identifiers for this local PoC; handle them as sensitive diagnostic data.
+
+An EmpJob `401` is logged as `service: SFEmpJob`, `destination: sf-sandbox`, `remoteStatus: 401`, even though CAP wraps it as a `502`. Verify the shared destination's authentication and remote API access. A host-only URL without authentication will not authenticate to a protected SuccessFactors endpoint. The Sweden fallback is only for a successful lookup with missing job/country, not an authentication failure.
+
+### Tests
+
+```sh
+npm test
+```
+
+Frontend smoke tests run against an already-started **synthetic demo only**:
+
+```sh
+npm run demo
+```
+
+In another terminal:
+
+```sh
+npm run test:ui
+```
+
+Set `UI_BASE_URL` if the demo is on a different port. The smoke test covers separated execution/results screens, a batch trigger, execution-scoped filters, employee detail tabs, deep-link reload, rule editing, pending-change protection and mobile width. It refuses to start jobs against live mode and restores the edited demo allowance afterward. If Chromium is unavailable, install it with `npx puppeteer browsers install chrome`.
+
+Tests cover CAP required-service destination resolution, V2 response/paging normalization, encoded query parameters, whole-population triggering, replication-before-calculation ordering, isolated employee failures, empty/failed batches, duplicate-trigger rejection, inclusive dates, day 180/181, annual accumulation/reset, pre-period inputs, separate allowances, overlaps, safe continuation handling, country lookup/fallback, configuration validation, OData persistence, and immutable history. UI5 MCP linting and headless-browser batch/review smoke tests are also used during development.
+
+- Selected periods are limited to 3,660 days; source retrieval to 10,000 records and 1,000 pages. Requests time out after 30 seconds per remote page.
+- Closed, approved LOA only. Open-ended leave is rejected; return-date adjustments, working schedules and partial-day eligibility are out of scope.
+- Country is one reference value for the run, not an effective-dated eligibility split. Rules are globally configured for this PoC, not country-specific.
+- The one-time worker runs inside a single CAP process. A server restart marks unfinished jobs `FAILED`, retaining completed results; no automatic resume/retry or recurring schedule. For production-scale execution, use a durable queue/worker and multi-instance locking.
+- No award amount, employment/proration rules beyond LOA, MDF writeback, or production deployment.
+- This is a **local PoC without production authentication/authorization or employee-data retention controls**. Do not expose it publicly or use production employee data without adding those controls.
+- Production dependency audit is clean; development tooling has transitive npm audit findings. Do not deploy the development server as a production service.
+
+## Main files
+
+- `db/schema.cds`: configuration, jobs, targeted replication and saved employee results.
+- `srv/lib/successfactors-client.js`: destination-aware, filtered, paginated remote reads.
+- `srv/lib/employee-time-source.js`: live versus explicitly selected synthetic source.
+- `srv/lib/calculator.js`: pure annual-calendar-day eligibility engine.
+- `srv/lib/batch-job.js`: replicate-first worker, employee iteration, progress and failure isolation.
+- `srv/lib/diagnostics.js`: bounded, credential-redacted remote-error diagnostics.
+- `srv/eligibility-service.js`: one-time batch action and job scheduling.
+- `app/eligibility/webapp/view/Main.view.xml`: navigation shell and routed page container.
+- `app/eligibility/webapp/view/Executions.view.xml` and `ExecutionDetail.view.xml`: job execution and monitoring.
+- `app/eligibility/webapp/view/Calculations.view.xml` and `CalculationDetail.view.xml`: result list and eligibility review.
+- `app/eligibility/webapp/view/Rules.view.xml`: independent time-type configuration.
+- `app/eligibility/webapp/view/fragment/`: focused calculation-detail tabs and new-execution dialog.

@@ -1,0 +1,7 @@
+node_modules/
+db.sqlite*
+gen/
+.env
+.cdsrc-private.json
+app/eligibility/dist/
+example_output.json

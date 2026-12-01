@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns:core="sap.ui.core" xmlns="sap.m" xmlns:form="sap.ui.layout.form">
+  <Dialog title="{i18n>newExecution}" contentWidth="36rem" busy="{page>/busy}" busyIndicatorDelay="0">
+    <content><VBox class="sapUiSmallMargin">
+      <Text text="{i18n>newExecutionIntro}" class="sapUiSmallMarginBottom" />
+      <form:Form editable="true">
+        <form:layout><form:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" /></form:layout>
+        <form:formContainers><form:FormContainer><form:formElements>
+          <form:FormElement label="{i18n>periodStart}"><form:fields><DatePicker id="periodStart" value="{page>/periodStart}" valueFormat="yyyy-MM-dd" displayFormat="yyyy-MM-dd" /></form:fields></form:FormElement>
+          <form:FormElement label="{i18n>periodEnd}"><form:fields><DatePicker id="periodEnd" value="{page>/periodEnd}" valueFormat="yyyy-MM-dd" displayFormat="yyyy-MM-dd" /></form:fields></form:FormElement>
+        </form:formElements></form:FormContainer></form:formContainers>
+      </form:Form>
+    </VBox></content>
+    <beginButton><Button text="{i18n>startExecution}" type="Emphasized" press=".onStartExecution" enabled="{= !%{page>/busy} }" /></beginButton>
+    <endButton><Button text="{i18n>cancel}" press=".onCancelExecution" enabled="{= !%{page>/busy} }" /></endButton>
+  </Dialog>
+</core:FragmentDefinition>

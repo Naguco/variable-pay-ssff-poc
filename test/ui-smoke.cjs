@@ -1,0 +1,157 @@
+'use strict';
+
+// Run against an already started SYNTHETIC demo. Never start jobs against live SF.
+const assert = require('node:assert/strict');
+const puppeteer = require('puppeteer');
+const base = process.env.UI_BASE_URL || 'http://localhost:4004/variablepay.eligibility/index.html';
+const api = path => new URL(`/eligibility${path}`, base);
+
+async function main() {
+  const settings = await (await fetch(api('/Settings(1)'), { signal: AbortSignal.timeout(10000) })).json();
+  assert.equal(settings.sourceMode, 'demo', 'UI smoke tests require the synthetic demo profile, not a live server.');
+  const browser = await puppeteer.launch({ headless: true, args: ['--disable-features=DeprecateUnload'] });
+  let originalThreshold;
+  let page;
+  const errors = [];
+  try {
+    page = await browser.newPage();
+    await page.setViewport({ width: 1440, height: 1000 });
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    const body = () => page.$eval('body', element => element.innerText);
+    const button = async text => {
+      await page.waitForFunction(label => [...document.querySelectorAll('button')]
+        .some(element => {
+          const rect = element.getBoundingClientRect();
+          return element.textContent.trim() === label && rect.height > 0
+            && element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        }), {}, text);
+      await page.waitForNetworkIdle({ idleTime: 200 });
+      const id = await page.evaluate(label => [...document.querySelectorAll('button')]
+        .find(element => element.textContent.trim() === label && element.getBoundingClientRect().height > 0)?.id, text);
+      assert.ok(id, `Missing visible button: ${text}`);
+      await page.locator(`#${id}`).click();
+    };
+    const tab = async text => {
+      const id = await page.evaluate(label => [...document.querySelectorAll('[role="tab"]')]
+        .find(element => element.textContent.trim() === label && element.getBoundingClientRect().height > 0)?.id, text);
+      assert.ok(id, `Missing visible tab: ${text}`);
+      await page.click(`#${id}`);
+    };
+    const navigate = async section => {
+      const selector = `[id$="--nav${section}"]`;
+      await page.waitForFunction(selector => {
+        const element = document.querySelector(selector);
+        if (!element) return false;
+        const rect = element.getBoundingClientRect();
+        return rect.height > 0 && element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      }, {}, selector);
+      await page.locator(selector).click();
+    };
+    const fill = async (selector, value) => {
+      await page.click(selector);
+      if (await page.$eval(selector, element => element.type === 'number')) {
+        await page.keyboard.press('End');
+        for (let i = 0; i < 12; i++) await page.keyboard.press('Backspace');
+      } else {
+        const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+        await page.keyboard.down(modifier);
+        await page.keyboard.press('a');
+        await page.keyboard.up(modifier);
+        await page.keyboard.press('Backspace');
+      }
+      await page.type(selector, value);
+      await page.keyboard.press('Tab');
+    };
+
+    await page.goto(base, { waitUntil: 'networkidle0' });
+    assert.ok((await body()).includes('New execution'));
+    assert.ok(!(await body()).includes('Eligibility periods'));
+    await button('New execution');
+    await page.waitForSelector('[role="dialog"]', { visible: true });
+    await button('Start batch job');
+    await page.waitForSelector('[role="dialog"]', { hidden: true });
+    await page.waitForFunction(() => document.body.innerText.includes('Processed 5 employees: 5 successful, 0 failed.'), { timeout: 15000 });
+    const jobId = new URL(page.url()).hash.split('/').at(-1);
+    assert.ok(!(await body()).includes('Eligible share (%)'));
+    assert.ok(!(await body()).includes('Eligibility periods'));
+    console.log('PASS execution trigger and isolated monitoring page');
+
+    await button('View calculations');
+    await page.waitForFunction(() => location.hash.startsWith('#/calculations?'));
+    await page.waitForFunction(() => document.querySelectorAll('[id$="--resultsTable"] tbody tr.sapMLIB').length === 5);
+    assert.ok(page.url().includes(`execution=${jobId}`));
+    assert.ok(!(await body()).includes('New execution'));
+    await fill('[id$="--employeeFilter-inner"]', '12345678');
+    await fill('[id$="--countryFilter-inner"]', 'SWE');
+    await button('Search');
+    await page.waitForFunction(() => document.querySelectorAll('[id$="--resultsTable"] tbody tr.sapMLIB').length === 1);
+    assert.ok(page.url().includes('employee=12345678'));
+    console.log('PASS result list, execution scope, employee and country filters');
+
+    const row = await page.$('[id$="--resultsTable"] tbody tr.sapMLIB');
+    await row.click();
+    await page.waitForFunction(() => document.body.innerText.includes('2026-09-27'));
+    assert.equal(await page.$$eval('[id$="--slicesTable"] tbody tr.sapMLIB', elements => elements.length), 5);
+    await tab('LOA inputs');
+    await page.waitForFunction(() => document.body.innerText.includes('demo-maternity-2'));
+    await tab('Annual thresholds');
+    await page.waitForFunction(() => document.body.innerText.includes('Qualifying days'));
+    await tab('Evidence and rules');
+    await page.waitForFunction(() => document.body.innerText.includes('Applied rule snapshot'));
+    assert.ok((await body()).includes(jobId));
+    await page.reload({ waitUntil: 'networkidle0' });
+    await page.waitForFunction(() => document.body.innerText.includes('2026-09-27'));
+    console.log('PASS employee detail tabs and direct-link reload');
+
+    await button('View execution');
+    await page.waitForFunction(() => location.hash.startsWith('#/executions/'));
+    await page.waitForFunction(() => document.body.innerText.includes('Processed 5 employees'));
+    assert.ok(!(await body()).includes('Eligibility periods'));
+    await navigate('Rules');
+    await page.waitForFunction(() => location.hash === '#/rules');
+    await page.waitForFunction(() => document.body.innerText.includes('TT_MATERNITY'));
+    originalThreshold = (await (await fetch(api("/TimeTypes('TT_MATERNITY')"))).json()).thresholdDays;
+    const allowanceId = await page.evaluate(() => {
+      const row = [...document.querySelectorAll('[id$="--rulesTable"] tr')].find(element => element.textContent.includes('TT_MATERNITY'));
+      return [...row.querySelectorAll('input')].find(element => element.type === 'number').id;
+    });
+    await fill(`#${allowanceId}`, '200');
+    await button('Save configuration');
+    await page.waitForFunction(() => document.body.innerText.includes('Configuration saved.'));
+    assert.equal((await (await fetch(api("/TimeTypes('TT_MATERNITY')"))).json()).thresholdDays, 200);
+    console.log('PASS separate rule configuration and save');
+
+    await fill(`#${allowanceId}`, '181');
+    await navigate('Executions');
+    await page.waitForFunction(() => location.hash === '' || location.hash === '#/');
+    await button('New execution');
+    await page.waitForFunction(() => document.body.innerText.includes('Save or discard configuration changes before calculating.'));
+    await button('OK');
+    await page.waitForSelector('[role="dialog"]', { hidden: true });
+    await navigate('Rules');
+    await page.waitForFunction(() => location.hash === '#/rules');
+    await button('Discard changes');
+    console.log('PASS pending configuration remains separate and blocks execution');
+
+    await page.setViewport({ width: 390, height: 844 });
+    await page.reload({ waitUntil: 'networkidle0' });
+    await page.waitForFunction(() => document.body.innerText.includes('TT_MATERNITY'));
+    assert.equal(await page.evaluate(() => new Promise(resolve => sap.ui.require(['sap/ui/core/Element'], Element => {
+      resolve(Element.getElementById(document.querySelector('[id$="--toolPage"]').id).getSideExpanded());
+    }))), false);
+    console.log('PASS mobile-width rule page');
+    assert.deepEqual(errors, [], 'Browser emitted errors');
+  } catch (error) {
+    if (page) console.error('Browser failure:', page.url(), (await page.$eval('body', element => element.innerText)).slice(-2500));
+    if (errors.length) console.error('Browser errors:', errors);
+    throw error;
+  } finally {
+    if (originalThreshold !== undefined) {
+      await fetch(api("/TimeTypes('TT_MATERNITY')"), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ thresholdDays: originalThreshold }) });
+    }
+    await browser.close();
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

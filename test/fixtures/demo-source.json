@@ -1,0 +1,15 @@
+{
+  "description": "Explicit synthetic fixtures; never used by the live profile or sent to SuccessFactors.",
+  "records": [
+    { "externalCode": "demo-career-1", "userId": "12345678", "timeType": "LOATT", "startDate": "2026-02-01", "endDate": "2026-02-28", "approvalStatus": "APPROVED", "quantityInDays": 20 },
+    { "externalCode": "demo-maternity-1", "userId": "12345678", "timeType": "TT_MATERNITY", "startDate": "2026-03-01", "endDate": "2026-05-31", "approvalStatus": "APPROVED", "quantityInDays": 65 },
+    { "externalCode": "demo-maternity-2", "userId": "12345678", "timeType": "TT_MATERNITY", "startDate": "2026-07-01", "endDate": "2026-10-15", "approvalStatus": "APPROVED", "quantityInDays": 77 },
+    { "externalCode": "demo-sickness", "userId": "12345678", "timeType": "STD", "startDate": "2026-11-01", "endDate": "2026-11-30", "approvalStatus": "APPROVED", "quantityInDays": 21 },
+    { "externalCode": "demo-pending", "userId": "12345678", "timeType": "LOATT", "startDate": "2026-12-01", "endDate": "2026-12-31", "approvalStatus": "PENDING", "quantityInDays": 23 },
+    { "externalCode": "demo-exact-180", "userId": "180", "timeType": "TT_MATERNITY", "startDate": "2026-01-01", "endDate": "2026-06-29", "approvalStatus": "APPROVED", "quantityInDays": 128 },
+    { "externalCode": "demo-181", "userId": "181", "timeType": "TT_MATERNITY", "startDate": "2026-01-01", "endDate": "2026-06-30", "approvalStatus": "APPROVED", "quantityInDays": 129 },
+    { "externalCode": "demo-cross-year", "userId": "cross-year", "timeType": "UK_PARENTAL", "startDate": "2025-08-01", "endDate": "2026-08-31", "approvalStatus": "APPROVED", "quantityInDays": 282 },
+    { "externalCode": "demo-overlap-threshold", "userId": "overlap", "timeType": "TT_MATERNITY", "startDate": "2026-01-01", "endDate": "2026-09-30", "approvalStatus": "APPROVED", "quantityInDays": 195 },
+    { "externalCode": "demo-overlap-full", "userId": "overlap", "timeType": "LOATT", "startDate": "2026-07-15", "endDate": "2026-08-15", "approvalStatus": "APPROVED", "quantityInDays": 23 }
+  ]
+}

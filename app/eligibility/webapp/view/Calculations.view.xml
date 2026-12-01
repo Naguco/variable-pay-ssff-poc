@@ -1,0 +1,36 @@
+<mvc:View controllerName="variablepay.eligibility.controller.Calculations" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+  <Page title="{i18n>calculations}">
+    <headerContent><Button text="{i18n>refresh}" icon="sap-icon://refresh" press=".onRefresh" /></headerContent>
+    <content><VBox class="sapUiResponsiveContentPadding">
+      <Text text="{i18n>calculationsIntro}" class="sapUiSmallMarginBottom" />
+      <form:Form editable="true">
+        <form:layout><form:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" /></form:layout>
+        <form:formContainers><form:FormContainer><form:formElements>
+          <form:FormElement label="{i18n>execution}"><form:fields>
+            <ComboBox id="executionFilter" selectedKey="{page>/execution}" placeholder="{i18n>allExecutions}"
+              items="{path: '/CalculationJobs', sorter: {path: 'createdAt', descending: true}}">
+              <core:ListItem key="{ID}" text="{= %{periodStart} + ' — ' + %{periodEnd} + ' (' + %{status} + ')' }" additionalText="{ID}" />
+            </ComboBox>
+          </form:fields></form:FormElement>
+          <form:FormElement label="{i18n>employee}"><form:fields><Input id="employeeFilter" value="{page>/employee}" maxLength="100" placeholder="{i18n>employeeFilterHint}" submit=".onSearch" /></form:fields></form:FormElement>
+          <form:FormElement label="{i18n>country}"><form:fields><Input id="countryFilter" value="{page>/country}" maxLength="3" placeholder="{i18n>countryFilterHint}" submit=".onSearch" /></form:fields></form:FormElement>
+        </form:formElements></form:FormContainer></form:formContainers>
+      </form:Form>
+      <HBox class="sapUiSmallMarginBottom"><Button text="{i18n>search}" type="Emphasized" press=".onSearch" class="sapUiTinyMarginEnd" /><Button text="{i18n>resetFilters}" press=".onReset" /></HBox>
+      <Table id="resultsTable" growing="true" growingThreshold="20" noDataText="{i18n>noResults}"
+        items="{path: '/CalculationRuns', sorter: [{path: 'calculatedAt', descending: true}, {path: 'employeeId'}]}">
+        <columns><Column><Text text="{i18n>employee}" /></Column><Column><Text text="{i18n>country}" /></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>periodStartColumn}" /></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>periodEndColumn}" /></Column>
+          <Column hAlign="End"><Text text="{i18n>eligibleDays}" /></Column><Column hAlign="End"><Text text="{i18n>deductedDays}" /></Column>
+          <Column minScreenWidth="Desktop" demandPopin="true" hAlign="End"><Text text="{i18n>eligiblePercent}" /></Column>
+          <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>countrySource}" /></Column>
+        </columns>
+        <items><ColumnListItem type="Navigation" press=".onReview"><cells>
+          <Text text="{employeeId}" /><Text text="{country}" /><Text text="{periodStart}" /><Text text="{periodEnd}" />
+          <Text text="{eligibleDays}" /><Text text="{deductedDays}" /><Text text="{eligiblePercent}" /><Text text="{countrySource}" />
+        </cells></ColumnListItem></items>
+      </Table>
+    </VBox></content>
+  </Page>
+</mvc:View>

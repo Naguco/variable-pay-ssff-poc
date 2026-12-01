@@ -1,0 +1,26 @@
+<mvc:View controllerName="variablepay.eligibility.controller.Rules" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+  <Page title="{i18n>rulesNavigation}" busy="{page>/busy}" busyIndicatorDelay="0">
+    <headerContent><Button text="{i18n>saveRules}" type="Emphasized" press=".onSaveRules" /><Button text="{i18n>discardRules}" press=".onDiscardRules" /></headerContent>
+    <content><VBox class="sapUiResponsiveContentPadding">
+      <Text text="{i18n>rulesHint}" class="sapUiSmallMarginBottom" />
+      <Table id="rulesTable" items="{path: '/TimeTypes', parameters: {$$updateGroupId: 'rules'}, sorter: {path: 'code'}}">
+        <columns><Column><Text text="{i18n>code}" /></Column><Column><Text text="{i18n>name}" /></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>rule}" /></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>threshold}" /></Column><Column width="4rem"><Text text="{i18n>deleteRule}" /></Column></columns>
+        <items><ColumnListItem><cells><Text text="{code}" /><Input value="{name}" maxLength="100" />
+          <Select selectedKey="{rule}"><items><core:Item key="FULL" text="{i18n>fullRule}" /><core:Item key="THRESHOLD" text="{i18n>thresholdRule}" /><core:Item key="NONE" text="{i18n>noneRule}" /></items></Select>
+          <Input value="{thresholdDays}" type="Number" enabled="{= %{rule} === 'THRESHOLD' }" /><Button icon="sap-icon://delete" tooltip="{i18n>deleteRule}" press=".onDeleteRule" /></cells></ColumnListItem></items>
+      </Table>
+      <Panel headerText="{i18n>addRule}" expandable="true" expanded="false" class="sapUiSmallMarginTop">
+        <form:Form editable="true">
+          <form:layout><form:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" /></form:layout>
+          <form:formContainers><form:FormContainer><form:formElements>
+            <form:FormElement label="{i18n>newCode}"><form:fields><Input value="{page>/newCode}" maxLength="40" /></form:fields></form:FormElement>
+            <form:FormElement label="{i18n>newName}"><form:fields><Input value="{page>/newName}" maxLength="100" /></form:fields></form:FormElement>
+          </form:formElements></form:FormContainer></form:formContainers>
+        </form:Form>
+        <Button text="{i18n>addRule}" icon="sap-icon://add" press=".onAddRule" class="sapUiSmallMargin" />
+      </Panel>
+    </VBox></content>
+  </Page>
+</mvc:View>

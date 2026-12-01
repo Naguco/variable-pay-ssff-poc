@@ -1,0 +1,5 @@
+code,name,rule,thresholdDays
+LOATT,Demo career break mapping,FULL,0
+TT_MATERNITY,Demo maternity mapping,THRESHOLD,180
+UK_PARENTAL,Demo family leave mapping,THRESHOLD,180
+STD,Demo sickness mapping,NONE,0

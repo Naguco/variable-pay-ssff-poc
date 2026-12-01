@@ -1,0 +1,32 @@
+<mvc:View controllerName="variablepay.eligibility.controller.Executions" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core"
+  core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
+  <Page title="{i18n>executions}">
+    <headerContent>
+      <Button text="{i18n>refresh}" icon="sap-icon://refresh" press=".onRefresh" />
+      <Button text="{i18n>newExecution}" type="Emphasized" icon="sap-icon://add" press=".onNewExecution" enabled="{app>/settingsReady}" />
+    </headerContent>
+    <content><VBox class="sapUiResponsiveContentPadding">
+      <Text text="{i18n>executionsIntro}" class="sapUiSmallMarginBottom" />
+      <Table id="executionsTable" growing="true" growingThreshold="20" noDataText="{i18n>noHistory}"
+        items="{path: '/CalculationJobs', sorter: {path: 'createdAt', descending: true}}">
+        <columns>
+          <Column><Text text="{i18n>periodStartColumn}" /></Column><Column><Text text="{i18n>periodEndColumn}" /></Column>
+          <Column><Text text="{i18n>jobStatus}" /></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>recordCount}" /></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>employeeCount}" /></Column>
+          <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>startedAt}" /></Column>
+          <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>completedAt}" /></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>failedEmployees}" /></Column>
+        </columns>
+        <items><ColumnListItem type="Navigation" press=".onReview"><cells>
+          <Text text="{periodStart}" /><Text text="{periodEnd}" />
+          <ObjectStatus text="{status}" state="{= %{status} === 'FAILED' ? 'Error' : %{status} === 'COMPLETED_WITH_ERRORS' ? 'Warning' : %{status} === 'COMPLETED' ? 'Success' : 'Information' }" />
+          <Text text="{recordCount}" /><Text text="{employeeCount}" />
+          <Text text="{path: 'createdAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
+          <Text text="{path: 'completedAt', type: 'DateTimeOffset', constraints: {V4: true, precision: 7}, formatOptions: {style: 'medium'}}" />
+          <Text text="{failedEmployees}" />
+        </cells></ColumnListItem></items>
+      </Table>
+    </VBox></content>
+  </Page>
+</mvc:View>
