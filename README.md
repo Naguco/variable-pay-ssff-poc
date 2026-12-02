@@ -136,77 +136,7 @@ On a finished execution with at least one successful employee result, **Send res
 
 Failed employees are not included. Sending again is allowed; because each record has a stable key, a real upsert would overwrite the earlier values instead of creating duplicates.
 
-### Target design: custom MDF object via the MDF OData API
-
-The intended integration writes results to a **custom MDF generic object** exposed through the [MDF OData API](https://help.sap.com/docs/successfactors-platform/sap-successfactors-api-reference-guide-odata-v2/mdf-odata-api), using the OData V2 [upsert](https://help.sap.com/docs/successfactors-platform/sap-successfactors-api-reference-guide-odata-v2/upsert) operation. The object and field names below are a **proposal**; confirm them with the SuccessFactors administrator and adjust `cds.variablePay.mdf` and `buildUpsertPayload` accordingly.
-
-**Parent object `cust_VariablePayEligibility`**, effective dating *None* (key: `externalCode`):
-
-| Field | MDF type | Content |
-|---|---|---|
-| `externalCode` | String | `<userId>_<periodStart>_<periodEnd>`: stable per employee and reporting period |
-| `cust_userId` | User | SuccessFactors `userId` |
-| `cust_periodStart`, `cust_periodEnd` | Date | Reporting period |
-| `cust_eligibleDays`, `cust_nonEligibleDays`, `cust_totalDays` | Number | Day totals |
-| `cust_eligibleShare` | Decimal | Eligible share in percent |
-| `cust_countryOfCompany` | String | Country used for the calculation |
-| `cust_calculationJobId`, `cust_calculationRunId`, `cust_ruleVersion` | String | Traceability back to this application |
-| `cust_periods` | Composite association (1:M) | Eligibility periods |
-
-**Composite child `cust_VariablePayEligibilityPeriod`** (keys: `externalCode` and the inherited `cust_VariablePayEligibility_externalCode`): `externalCode` (period sequence), `cust_startDate` and `cust_endDate` (Date), `cust_days` (Number), `cust_eligible` (Boolean), `cust_reason` (String, 255).
-
-Relevant rules from the SAP API reference:
-
-- [Exposing Custom MDF Objects to OData API](https://help.sap.com/docs/successfactors-platform/sap-successfactors-api-reference-guide-odata-v2/exposing-custom-mdf-objects-to-odata-api): set **API Visibility** to **Editable** in *Configure Object Definitions* (Read Only allows queries only). The metadata refreshes automatically after a while, or manually in *Admin Center > OData Metadata Refresh and Export* or with `GET /odata/v2/refreshMetadata`.
-- [Data Mapping Between MDF and OData API](https://help.sap.com/docs/successfactors-platform/sap-successfactors-api-reference-guide-odata-v2/data-mapping-between-mdf-and-odata-api): the object code becomes the entity name; a non-effective-dated object is keyed by `externalCode`; a composite child is keyed by its `externalCode` plus `<ParentEntityName>_externalCode`; MDF *Date* fields are `Edm.DateTime` (`/Date(<ms>)/`); *User*, *Generic Object* and *Picklist* fields appear as a string property plus a `…Nav` navigation property. Composite children are exposed only if their parent is exposed.
-- [Upsert](https://help.sap.com/docs/successfactors-platform/sap-successfactors-api-reference-guide-odata-v2/upsert): `POST /odata/v2/upsert` inserts records that do not exist and updates those that do. One failed record does not affect the others, so the response must be checked per record.
-- [Permissions for MDF OData API Entities](https://help.sap.com/docs/successfactors-platform/sap-successfactors-api-reference-guide-odata-v2/permissions-459cfbd7552b4fb0a4bc97a59c0805ab): the technical user needs *Access to non-secured objects* or, for a secured object, the entity-level edit permission. Avoid *Admin access to MDF OData API* for this integration; it overrides all entity-level permissions.
-
-Example of one record as built by `buildUpsertPayload` (shortened):
-
-```http
-POST /odata/v2/upsert?$format=json
-Content-Type: application/json
-
-[
-  {
-    "__metadata": { "uri": "cust_VariablePayEligibility('12345678_2026-01-01_2026-12-31')", "type": "SFOData.cust_VariablePayEligibility" },
-    "externalCode": "12345678_2026-01-01_2026-12-31",
-    "cust_userId": "12345678",
-    "cust_periodStart": "/Date(1767225600000)/",
-    "cust_periodEnd": "/Date(1798675200000)/",
-    "cust_eligibleDays": 318,
-    "cust_nonEligibleDays": 47,
-    "cust_eligibleShare": "87.12",
-    "cust_periods": [
-      {
-        "__metadata": { "uri": "cust_VariablePayEligibilityPeriod(cust_VariablePayEligibility_externalCode='12345678_2026-01-01_2026-12-31',externalCode='1')", "type": "SFOData.cust_VariablePayEligibilityPeriod" },
-        "cust_VariablePayEligibility_externalCode": "12345678_2026-01-01_2026-12-31",
-        "externalCode": "1",
-        "cust_startDate": "/Date(1767225600000)/",
-        "cust_endDate": "/Date(1769817600000)/",
-        "cust_days": 31,
-        "cust_eligible": true
-      }
-    ]
-  }
-]
-```
-
-### Steps to make the writeback real
-
-1. Create both objects in SuccessFactors with **API Visibility: Editable**, refresh the OData metadata, and grant the integration user the permissions above.
-2. Declare the MDF OData service as a CAP required service on the shared destination, next to the existing ones. The path is the tenant's OData V2 service root:
-
-   ```json
-   "SFMdf": {
-     "kind": "odata-v2",
-     "credentials": { "destination": "sf-sandbox", "path": "<OData V2 service root, e.g. /odata/v2>", "requestTimeout": 30000 }
-   }
-   ```
-
-3. In `sendToSuccessFactors`, replace the simulated delay with `(await cds.connect.to('SFMdf')).send({ method: 'POST', path: '/upsert?$format=json', data: records })`, send records in batches that stay within the MDF service limit, and evaluate the per-record status in the response.
-4. Store per-employee transfer outcomes (for example on `JobEmployees`) so partial failures are visible and can be re-sent, and replace the "simulated" wording in the UI.
+The send logic lives in `srv/lib/mdf-publisher.js`: it builds the exact MDF upsert payload that would be transferred and, in this PoC, stops short of sending it. Making the writeback real is a matter of enabling that remote call against a live SuccessFactors system; it is not configured here and is out of scope for this PoC.
 
 ## Frontend organization
 
