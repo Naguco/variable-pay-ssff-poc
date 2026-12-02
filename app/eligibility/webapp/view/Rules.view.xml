@@ -15,7 +15,9 @@
             <OverflowToolbar>
               <Title text="{= %{page>/count} === null ? %{i18n>timeTypesTable} : %{i18n>timeTypesTable} + ' (' + %{page>/count} + ')' }" level="H3" />
               <ToolbarSpacer />
+              <Button id="importRulesButton" text="{i18n>importCsv}" icon="sap-icon://upload" type="Transparent" press=".onOpenImport" />
               <Button text="{i18n>add}" icon="sap-icon://add" type="Transparent" press=".onOpenAddRule" />
+              <Button id="deleteAllRulesButton" text="{i18n>deleteAllRules}" icon="sap-icon://delete" type="Transparent" press=".onDeleteAllRules" enabled="{= %{page>/count} > 0 }" />
             </OverflowToolbar>
           </headerToolbar>
           <columns>
@@ -37,6 +39,7 @@
             <Input value="{thresholdDays}" type="Number" textAlign="End" enabled="{= %{rule} === 'THRESHOLD' }" />
           </cells></ColumnListItem></items>
         </Table>
+        <MessageStrip text="{i18n>noRulesHint}" type="Information" showIcon="true" visible="{= %{page>/count} === 0 }" class="sapUiSmallMarginTop" />
       </VBox>
     </f:content>
     <f:footer>

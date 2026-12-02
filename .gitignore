@@ -5,3 +5,4 @@ gen/
 .cdsrc-private.json
 app/eligibility/dist/
 example_output.json
+documentation/

@@ -1,0 +1,3 @@
+code,name,rule,thresholdDays
+TT_MATERNITY,"Maternity, imported",THRESHOLD,200
+CSV_IMPORT,Imported leave,FULL,0

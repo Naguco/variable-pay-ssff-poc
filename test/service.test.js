@@ -231,3 +231,70 @@ test('invalid employee selections are rejected before scheduling', async () => {
   assert.equal((await start(['x'.repeat(101)])).status, 400);
   assert.equal((await start(Array.from({ length: 51 }, (_, index) => `user-${index}`))).status, 400);
 });
+
+test('CSV preview is read-only; import merges codes and preserves absent rules and historical evidence', async () => {
+  const before = (await request('/TimeTypes')).body.value;
+  const job = await startJob();
+  const csv = 'code,name,rule,thresholdDays\nTT_MATERNITY,"Maternity, updated",THRESHOLD,200\nCSV_NEW,New leave,FULL,0\n';
+  try {
+    const preview = await request('/previewTimeTypeRules', 'POST', { csv });
+    assert.equal(preview.status, 200, JSON.stringify(preview.body));
+    assert.equal(preview.body.added, 1); assert.equal(preview.body.updated, 1);
+    assert.deepEqual(preview.body.rows.map(row => row.operation), ['UPDATE', 'ADD']);
+    assert.equal((await request("/TimeTypes('TT_MATERNITY')")).body.thresholdDays, 180);
+    assert.equal((await request('/TimeTypes')).body.value.length, before.length);
+    const imported = await request('/importTimeTypeRules', 'POST', { csv });
+    assert.equal(imported.status, 200); assert.equal(imported.body.added, 1); assert.equal(imported.body.updated, 1);
+    assert.equal((await request('/TimeTypes')).body.value.length, before.length + 1);
+    assert.equal((await request("/TimeTypes('TT_MATERNITY')")).body.name, 'Maternity, updated');
+    assert.equal((await request("/TimeTypes('STD')")).body.rule, 'NONE');
+    const repeat = await request('/importTimeTypeRules', 'POST', { csv });
+    assert.equal(repeat.body.added, 0); assert.equal(repeat.body.updated, 2);
+    const saved = await request(`/CalculationJobs(${job.ID})?$expand=rules,results`);
+    assert.equal(saved.body.rules.find(rule => rule.code === 'TT_MATERNITY').thresholdDays, 180);
+    assert.equal(saved.body.results.find(run => run.employeeId === '12345678').deductedDays, 47);
+  } finally {
+    await cds.db.run(cds.ql.DELETE.from('variablepay.TimeTypes').where({ code: 'CSV_NEW' }));
+    await cds.db.run(cds.ql.UPSERT.into('variablepay.TimeTypes').entries(before));
+  }
+});
+test('invalid CSV rejects the entire import without partial changes', async () => {
+  const before = (await request('/TimeTypes')).body.value;
+  for (const csv of [
+    'code,name,rule,thresholdDays\nCSV_NEW,Valid,FULL,0\nBAD,Invalid,THRESHOLD,-1',
+    'code,name,rule,thresholdDays\nCSV_NEW,First,FULL,0\nCSV_NEW,Duplicate,FULL,0',
+    'wrong,header\nA,B'
+  ]) {
+    const response = await request('/importTimeTypeRules', 'POST', { csv });
+    assert.equal(response.status, 400, JSON.stringify(response.body));
+  }
+  assert.deepEqual((await request('/TimeTypes')).body.value, before);
+  assert.equal((await request('/importTimeTypeRules', 'POST', { csv: 'x'.repeat(1024 * 1024 + 1) })).status, 413);
+});
+test('CSV requests larger than the default body-parser limit still validate correctly', async () => {
+  const csv = 'code,name,rule,thresholdDays\n' + Array.from({ length: 1000 }, (_, i) => `CSV${i},${'n'.repeat(100)},FULL,0`).join('\n');
+  assert.ok(Buffer.byteLength(csv) > 100 * 1024);
+  const response = await request('/previewTimeTypeRules', 'POST', { csv });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(response.body.rows.length, 1000); assert.equal(response.body.added, 1000);
+});
+test('delete all removes only current rules, preserves historical snapshots, and blocks new jobs until import', async () => {
+  const before = (await request('/TimeTypes')).body.value;
+  const job = await startJob();
+  try {
+    const deleted = await request('/deleteAllTimeTypeRules', 'POST', {});
+    assert.equal(deleted.status, 200); assert.equal(deleted.body.deleted, before.length);
+    assert.equal((await request('/TimeTypes')).body.value.length, 0);
+    assert.equal((await request('/startCalculation', 'POST', params)).status, 400);
+    const saved = await request(`/CalculationJobs(${job.ID})?$expand=rules,results,replicatedTimes`);
+    assert.equal(saved.body.rules.length, before.length); assert.equal(saved.body.results.length, 5);
+    assert.equal(saved.body.replicatedTimes.length, 8);
+    const inputs = await request(`/CalculationRuns(${job.results[0].ID})?$expand=inputs,rules,slices`);
+    assert.ok(inputs.body.inputs.length); assert.ok(inputs.body.slices.length);
+    assert.equal(inputs.body.rules.length, before.length);
+    assert.equal((await request('/deleteAllTimeTypeRules', 'POST', {})).body.deleted, 0);
+    const csv = 'code,name,rule,thresholdDays\n' + before.map(row => `${row.code},${row.name},${row.rule},${row.thresholdDays}`).join('\n');
+    assert.equal((await request('/importTimeTypeRules', 'POST', { csv })).body.added, before.length);
+    assert.equal((await startJob()).status, 'COMPLETED');
+  } finally { await cds.db.run(cds.ql.UPSERT.into('variablepay.TimeTypes').entries(before)); }
+});

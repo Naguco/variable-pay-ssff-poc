@@ -1,8 +1,27 @@
 using { variablepay as db } from '../db/schema';
 
 @path: '/eligibility'
+@cds.server.body_parser.limit: '3mb'
 service EligibilityService {
   entity TimeTypes as projection on db.TimeTypes;
+  type TimeTypeImportRow {
+    code : String(40);
+    name : String(100);
+    rule : String(20);
+    thresholdDays : Integer;
+    line : Integer;
+    operation : String(10);
+  }
+  type TimeTypeImportPreview {
+    added : Integer;
+    updated : Integer;
+    rows : many TimeTypeImportRow;
+  }
+  type TimeTypeImportResult { added : Integer; updated : Integer; }
+  type TimeTypeDeletionResult { deleted : Integer; }
+  action previewTimeTypeRules(csv : LargeString not null) returns TimeTypeImportPreview;
+  action importTimeTypeRules(csv : LargeString not null) returns TimeTypeImportResult;
+  action deleteAllTimeTypeRules() returns TimeTypeDeletionResult;
   @readonly entity CalculationJobs as projection on db.CalculationJobs;
   @readonly entity JobRules as projection on db.JobRules;
   @readonly entity ReplicatedTimes as projection on db.ReplicatedTimes;

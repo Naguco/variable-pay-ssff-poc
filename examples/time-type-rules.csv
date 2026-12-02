@@ -1,0 +1,5 @@
+code,name,rule,thresholdDays
+LOATT,Career break,FULL,0
+TT_MATERNITY,Maternity leave,THRESHOLD,180
+UK_PARENTAL,Family leave,THRESHOLD,180
+STD,Sickness,NONE,0

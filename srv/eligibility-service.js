@@ -1,13 +1,14 @@
 'use strict';
 
 const cds = require('@sap/cds');
-const { SELECT, INSERT, UPDATE } = cds.ql;
+const { SELECT, INSERT, UPDATE, UPSERT, DELETE } = cds.ql;
 const { ACTIVE_JOB_STATUSES, isDeductible } = require('./lib/constants');
 const { parseReportingPeriod, nowIso } = require('./lib/dates');
 const { createSource, isDemoMode } = require('./lib/employee-time-source');
 const { parseEmployeeSelection } = require('./lib/employee-selection');
 const { newJob, scheduleJob, failInterruptedJobs } = require('./lib/batch-job');
 const { buildUpsertPayload, sendToSuccessFactors } = require('./lib/mdf-publisher');
+const { parseTimeTypeCsv } = require('./lib/time-type-csv');
 
 const SETTINGS = Object.freeze({
   demo: {
@@ -32,6 +33,9 @@ module.exports = class EligibilityService extends cds.ApplicationService {
     this.before(['CREATE', 'UPDATE'], 'TimeTypes', req => this.checkTimeType(req));
     this.on('startCalculation', req => this.onStartCalculation(req));
     this.on('sendResultsToSuccessFactors', req => this.onSendResults(req));
+    this.on('previewTimeTypeRules', req => this.onImportTimeTypes(req, false));
+    this.on('importTimeTypeRules', req => this.onImportTimeTypes(req, true));
+    this.on('deleteAllTimeTypeRules', async () => ({ deleted: await DELETE.from(cds.entities('variablepay').TimeTypes) }));
     return super.init();
   }
 
@@ -45,6 +49,21 @@ module.exports = class EligibilityService extends cds.ApplicationService {
     const { code, name } = req.data;
     if (code != null && !code.trim()) req.reject(400, 'Time-type code cannot be blank.');
     if (name != null && !name.trim()) req.reject(400, 'Time-type name cannot be blank.');
+  }
+
+  /** Validate everything first; the import merges by code in the request transaction. */
+  async onImportTimeTypes(req, save) {
+    let parsed;
+    try { parsed = parseTimeTypeCsv(req.data.csv); }
+    catch (error) { return req.reject(error.statusCode || 400, error.message); }
+    const { TimeTypes } = cds.entities('variablepay');
+    const existing = await SELECT.from(TimeTypes).columns('code').where({ code: { in: parsed.map(row => row.code) } });
+    const codes = new Set(existing.map(row => row.code));
+    const rows = parsed.map(row => ({ ...row, operation: codes.has(row.code) ? 'UPDATE' : 'ADD' }));
+    const summary = { added: rows.filter(row => row.operation === 'ADD').length, updated: existing.length };
+    if (!save) return { ...summary, rows };
+    await UPSERT.into(TimeTypes).entries(rows.map(({ code, name, rule, thresholdDays }) => ({ code, name, rule, thresholdDays })));
+    return summary;
   }
 
   /**

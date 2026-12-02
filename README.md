@@ -2,6 +2,10 @@
 
 CAP Node.js backend and SAPUI5 review application. **One manually triggered, one-time batch job** retrieves approved SuccessFactors LOA across employees, persists the targeted replication, then resolves company country and calculates eligibility for the entire discovered employee population. Optionally, a job can be restricted to **selected employees** (up to 50 userIds). From the execution page, the saved results can be **sent to SuccessFactors**; this writeback is **simulated** in the PoC and designed for a custom MDF object through the [MDF OData API](https://help.sap.com/docs/successfactors-platform/sap-successfactors-api-reference-guide-odata-v2/mdf-odata-api). No continuous synchronization.
 
+This PoC was built to demonstrate why CAP was chosen for this business case, illustrating how it supports SuccessFactors integration, configurable business rules, calculation persistence, and an API-driven review frontend.
+
+> **Not production-ready:** This PoC lacks production authentication and a production database binding, and has not been tested against a live SuccessFactors instance. Before using it beyond demonstration purposes, review the project, adapt the business logic to the customer's requirements, configure the necessary security and database services, and perform the appropriate functional, integration, and security validations.
+
 ## Run the synthetic demo
 
 Requires Node.js 22 or newer and npm. From the project root:
@@ -14,7 +18,7 @@ npm run demo
 
 Open **http://localhost:4004/variablepay.eligibility/index.html**. CAP serves the UI and OData service together; do not start a separate UI5 server.
 
-The demo profile is explicitly synthetic, does not contact SuccessFactors, and stores its runs in memory. Its database resets on restart. Input fixtures are in `srv/demo/employee-time.json`; the supplied `example_output.json` remains untouched and is not used as live data.
+The demo profile is explicitly synthetic, does not contact SuccessFactors, and stores its runs in memory. Its database resets on restart. Input fixtures are in `srv/demo/employee-time.json`;
 
 ### Demo batch (2026 reporting dates)
 
@@ -79,6 +83,8 @@ The remote services are declared using standard CAP configuration in `package.js
   }
 }
 ```
+
+The paths were declared according to API Business Hub, whoever uses this PoC against live SSFF systems, will need to adapt the paths if necessary to point to the proper endpoints
 
 The adapter uses `cds.connect.to("SFEmployeeTime")` and `cds.connect.to("SFEmpJob")`, followed by the CAP remote service's `send({ method: "GET", path })` API. CAP appends the configured service paths, then `/EmployeeTime` or `/EmpJob`. CAP owns destination resolution, authentication, and timeouts. There are no direct application calls to Cloud SDK destination/HTTP APIs; the SDK packages remain installed because CAP uses them internally.
 
@@ -240,6 +246,35 @@ Job statuses: `QUEUED` → `REPLICATING` → `CALCULATING` → `COMPLETED` or `C
 
 These assignments do **not** assert the real business meaning of the source codes. Use the **Time-type rules** screen to add/remove customer codes and edit rules/allowances; save changes before starting a job. The service also exposes CRUD on `TimeTypes`.
 
+### Import time-type rules from CSV
+
+Choose **Import CSV** in the rules table. Select a UTF-8, comma-separated `.csv` file, review the validated preview and add/update counts, then choose **Import rules**. Cancel closes the preview without saving. The import merges by `code`: matching codes are updated, new codes are added, and rules absent from the file are kept.
+
+Example (`examples/time-type-rules.csv`):
+
+```csv
+code,name,rule,thresholdDays
+LOATT,Career break,FULL,0
+TT_MATERNITY,Maternity leave,THRESHOLD,180
+UK_PARENTAL,Family leave,THRESHOLD,180
+STD,Sickness,NONE,0
+```
+
+- The four headers are required; their order may vary. Quote descriptions containing commas, quotes or newlines.
+- Codes and descriptions must be non-empty, with maximum lengths of 40 and 100 characters.
+- Rules must be `FULL`, `THRESHOLD` or `NONE`; allowances must be whole numbers from 0 through 366. Use 0 for full/no-deduction types; their allowance is not used in calculations.
+- Duplicate codes, malformed CSV and invalid values reject the entire file. Errors identify the CSV line. Limits: 1 MiB and 5,000 rules.
+- Preview and import are validated by CAP. Import is revalidated and merged in one request transaction; historical rule snapshots and calculation results are unchanged.
+- Save or discard pending edits before importing, to avoid silently overwriting them.
+
+API actions: `POST /eligibility/previewTimeTypeRules` and `POST /eligibility/importTimeTypeRules`, each with a JSON body containing the `csv` text. Preview returns the rows and proposed operations without writing anything. Import returns added/updated counts. The service accepts JSON payloads up to 3 MiB to accommodate the encoded CSV; the CSV itself is limited to 1 MiB.
+
+### Delete all time-type rules
+
+Choose **Delete all rules** and confirm the warning. This deletes the current configuration only. Saved executions, replicated LOA, applied-rule snapshots and eligibility results remain available. It cannot be undone; add or import at least one deductible rule before starting another execution. The button is disabled when there are no rules, and pending edits must first be saved or discarded.
+
+API action: `POST /eligibility/deleteAllTimeTypeRules` with `{}`. It returns the number of deleted rules. This shares the application's existing local-PoC authorization scope; apply appropriate administrator roles before exposing configuration management in production.
+
 Allowance counters are separate per configured time-type code, reset each January 1, and count overlapping records of the same type once. Deductions across all types are a union: no calendar day is deducted twice. Slices may split when the explanation changes, even if eligibility remains No.
 
 Snapshots retain threshold records used to consume the annual allowance even when they fall before the selected period or cause no deduction themselves. Totals are clipped to the selected period. Jobs, replication and employee calculations are read-only through the API and retain their original rules after configuration edits. A new job retrieves fresh data for the full population and creates new results.
@@ -309,7 +344,7 @@ In another terminal:
 npm run test:ui
 ```
 
-Set `UI_BASE_URL` if the demo is on a different port. The smoke test covers separated execution/results screens, a batch trigger, the simulated send to SuccessFactors, execution-scoped filters, employee detail tabs, deep-link reload, rule editing, pending-change protection and mobile width. It refuses to start jobs against live mode and restores the edited demo allowance afterward. If Chromium is unavailable, install it with `npx puppeteer browsers install chrome`.
+Set `UI_BASE_URL` if the demo is on a different port. Run against an isolated demo: the smoke test covers separated execution/results screens, a batch trigger, the simulated send to SuccessFactors, execution-scoped filters, employee detail tabs, deep-link reload, rule editing, CSV preview/cancel/import, confirmed delete-all, pending-change protection and mobile width. It refuses to start jobs against live mode and restores the original demo rules afterward. If Chromium is unavailable, install it with `npx puppeteer browsers install chrome`.
 
 Tests cover the simulated MDF writeback (payload keys, dates, re-send, rejection of unknown/running/result-less executions), CAP required-service destination resolution, V2 response/paging normalization, encoded query parameters, whole-population triggering, replication-before-calculation ordering, isolated employee failures, empty/failed batches, duplicate-trigger rejection, inclusive dates, day 180/181, annual accumulation/reset, pre-period inputs, separate allowances, overlaps, safe continuation handling, country lookup/fallback, configuration validation, OData persistence, and immutable history. UI5 MCP linting and headless-browser batch/review smoke tests are also used during development.
 

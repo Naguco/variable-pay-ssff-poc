@@ -3,14 +3,15 @@
 // Run against an already started SYNTHETIC demo. Never start jobs against live SF.
 const assert = require('node:assert/strict');
 const puppeteer = require('puppeteer');
+const path = require('node:path');
 const base = process.env.UI_BASE_URL || 'http://localhost:4004/variablepay.eligibility/index.html';
 const api = path => new URL(`/eligibility${path}`, base);
 
 async function main() {
   const settings = await (await fetch(api('/Settings(1)'), { signal: AbortSignal.timeout(10000) })).json();
   assert.equal(settings.sourceMode, 'demo', 'UI smoke tests require the synthetic demo profile, not a live server.');
+  const originalRules = (await (await fetch(api('/TimeTypes'))).json()).value;
   const browser = await puppeteer.launch({ headless: true, args: ['--disable-features=DeprecateUnload'] });
-  let originalThreshold;
   let page;
   const errors = [];
   try {
@@ -28,7 +29,11 @@ async function main() {
         }), {}, text);
       await page.waitForNetworkIdle({ idleTime: 200 });
       const id = await page.evaluate(label => [...document.querySelectorAll('button')]
-        .find(element => element.textContent.trim() === label && element.getBoundingClientRect().height > 0)?.id, text);
+        .find(element => {
+          const rect = element.getBoundingClientRect();
+          return element.textContent.trim() === label && rect.height > 0
+            && element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        })?.id, text);
       assert.ok(id, `Missing visible button: ${text}`);
       await page.locator(`#${id}`).click();
     };
@@ -120,7 +125,6 @@ async function main() {
     await navigate('Rules');
     await page.waitForFunction(() => location.hash === '#/rules');
     await page.waitForFunction(() => document.body.innerText.includes('TT_MATERNITY'));
-    originalThreshold = (await (await fetch(api("/TimeTypes('TT_MATERNITY')"))).json()).thresholdDays;
     const allowanceId = await page.evaluate(() => {
       const row = [...document.querySelectorAll('[id$="--rulesTable"] tr')].find(element => element.textContent.includes('TT_MATERNITY'));
       return [...row.querySelectorAll('input')].find(element => element.type === 'number').id;
@@ -164,6 +168,56 @@ async function main() {
     await navigate('Rules');
     await page.waitForFunction(() => location.hash === '#/rules');
 
+    const upload = async file => {
+      await page.waitForSelector('input[type="file"]');
+      await (await page.$('input[type="file"]')).uploadFile(file);
+    };
+    const importFile = path.join(__dirname, 'fixtures/time-type-import.csv');
+    await button('Import CSV');
+    await page.waitForSelector('[role="dialog"]', { visible: true });
+    await upload(path.join(__dirname, 'fixtures/time-type-import.txt'));
+    await page.waitForFunction(() => document.body.innerText.includes('Select a file with the .csv extension.'));
+    await upload(importFile);
+    await page.waitForFunction(() => document.querySelectorAll('[id$="--csvPreviewTable"] tbody tr.sapMLIB').length === 2);
+    assert.equal((await (await fetch(api('/TimeTypes'))).json()).value.length, originalRules.length);
+    await button('Cancel');
+    await page.waitForSelector('[role="dialog"]', { hidden: true });
+    assert.equal((await (await fetch(api('/TimeTypes'))).json()).value.length, originalRules.length);
+    console.log('PASS CSV file validation, read-only preview and cancel');
+
+    await button('Import CSV');
+    await upload(importFile);
+    await page.waitForFunction(() => document.querySelectorAll('[id$="--csvPreviewTable"] tbody tr.sapMLIB').length === 2);
+    await button('Import rules');
+    await page.waitForSelector('[role="dialog"]', { hidden: true });
+    await page.waitForFunction(() => document.body.innerText.includes('CSV_IMPORT'));
+    assert.equal((await (await fetch(api('/TimeTypes'))).json()).value.length, originalRules.length + 1);
+    assert.equal((await (await fetch(api("/TimeTypes('TT_MATERNITY')"))).json()).name, 'Maternity, imported');
+    console.log('PASS confirmed CSV merge/update');
+
+    await button('Delete all rules');
+    await page.waitForSelector('[role="alertdialog"]', { visible: true });
+    await button('Cancel');
+    await page.waitForSelector('[role="alertdialog"]', { hidden: true });
+    assert.equal((await (await fetch(api('/TimeTypes'))).json()).value.length, originalRules.length + 1);
+    await button('Delete all rules');
+    await page.waitForSelector('[role="alertdialog"]', { visible: true });
+    await button('Delete all rules');
+    await page.waitForSelector('[role="alertdialog"]', { hidden: true });
+    await page.waitForFunction(() => document.body.innerText.includes('No time-type rules are configured.'));
+    assert.equal((await (await fetch(api('/TimeTypes'))).json()).value.length, 0);
+    const historical = await (await fetch(api(`/CalculationJobs(${jobId})?$expand=rules,results`))).json();
+    assert.equal(historical.rules.length, originalRules.length); assert.equal(historical.results.length, 5);
+    console.log('PASS delete-all confirmation/cancel and preserved history');
+
+    await button('Import CSV');
+    await upload(path.join(__dirname, '../examples/time-type-rules.csv'));
+    await page.waitForFunction(() => document.querySelectorAll('[id$="--csvPreviewTable"] tbody tr.sapMLIB').length === 4);
+    await button('Import rules');
+    await page.waitForSelector('[role="dialog"]', { hidden: true });
+    await page.waitForFunction(() => document.body.innerText.includes('TT_MATERNITY'));
+    console.log('PASS importing rules into an empty configuration');
+
     await page.setViewport({ width: 390, height: 844 });
     await page.reload({ waitUntil: 'networkidle0' });
     await page.waitForFunction(() => document.body.innerText.includes('TT_MATERNITY'));
@@ -177,10 +231,12 @@ async function main() {
     if (errors.length) console.error('Browser errors:', errors);
     throw error;
   } finally {
-    if (originalThreshold !== undefined) {
-      await fetch(api("/TimeTypes('TT_MATERNITY')"), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ thresholdDays: originalThreshold }) });
-    }
-    await browser.close();
+    try {
+      const csv = 'code,name,rule,thresholdDays\n' + originalRules.map(rule => [rule.code, rule.name, rule.rule, rule.thresholdDays]
+        .map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\n');
+      assert.ok((await fetch(api('/deleteAllTimeTypeRules'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).ok, 'Could not reset demo rules after UI test');
+      assert.ok((await fetch(api('/importTimeTypeRules'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csv }) })).ok, 'Could not restore original demo rules after UI test');
+    } finally { await browser.close(); }
   }
 }
 

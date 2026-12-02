@@ -1,0 +1,30 @@
+<core:FragmentDefinition xmlns:core="sap.ui.core" xmlns="sap.m" xmlns:unified="sap.ui.unified">
+  <Dialog title="{i18n>importCsv}" contentWidth="60rem" contentHeight="28rem" resizable="true" draggable="true"
+    busy="{page>/import/busy}" busyIndicatorDelay="0" afterClose=".onImportClosed">
+    <content><VBox class="sapUiSmallMargin">
+      <Text text="{i18n>csvImportHint}" class="sapUiSmallMarginBottom" />
+      <Label id="csvFileLabel" text="{i18n>csvFileLabel}" labelFor="csvFile" />
+      <unified:FileUploader id="csvFile" width="100%" fileType="csv" maximumFileSize="1" sameFilenameAllowed="true"
+        uploadOnChange="false" change=".onCsvSelected" typeMissmatch=".onCsvTypeMismatch" fileSizeExceed=".onCsvSizeExceeded"
+        ariaLabelledBy="csvFileLabel" enabled="{= !%{page>/import/busy} }" />
+      <MessageStrip text="{page>/import/error}" type="Error" showIcon="true" visible="{= !!%{page>/import/error} }" class="sapUiSmallMarginTop" />
+      <VBox visible="{page>/import/validated}" class="sapUiSmallMarginTop">
+        <HBox class="sapUiSmallMarginBottom">
+          <ObjectStatus title="{i18n>csvAdded}" text="{page>/import/added}" state="Success" class="sapUiSmallMarginEnd" />
+          <ObjectStatus title="{i18n>csvUpdated}" text="{page>/import/updated}" state="Information" />
+        </HBox>
+        <Table id="csvPreviewTable" items="{page>/import/rows}" growing="true" growingThreshold="50">
+          <columns><Column width="5rem"><Text text="{i18n>csvLine}" /></Column><Column width="7rem"><Text text="{i18n>csvOperation}" /></Column>
+            <Column><Text text="{i18n>code}" /></Column><Column><Text text="{i18n>name}" /></Column>
+            <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>rule}" /></Column>
+            <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>threshold}" /></Column></columns>
+          <items><ColumnListItem><cells><Text text="{page>line}" />
+            <ObjectStatus text="{= %{page>operation} === 'ADD' ? %{i18n>csvAdd} : %{i18n>csvUpdate} }" state="{= %{page>operation} === 'ADD' ? 'Success' : 'Information' }" />
+            <Text text="{page>code}" /><Text text="{page>name}" /><Text text="{page>rule}" /><Text text="{page>thresholdDays}" /></cells></ColumnListItem></items>
+        </Table>
+      </VBox>
+    </VBox></content>
+    <beginButton><Button text="{i18n>confirmImport}" type="Emphasized" press=".onConfirmImport" enabled="{= %{page>/import/validated} &amp;&amp; !%{page>/import/busy} }" /></beginButton>
+    <endButton><Button text="{i18n>cancel}" press=".onCancelImport" enabled="{= !%{page>/import/busy} }" /></endButton>
+  </Dialog>
+</core:FragmentDefinition>
